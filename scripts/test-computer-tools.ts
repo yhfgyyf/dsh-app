@@ -65,7 +65,7 @@ const mock = createServer(async (req, res) => {
     ];
     let call = calls[current.step++];
     if (call && current.face === 'invoke' && call.name.startsWith('computer_')) call = { name: 'invoke_tool', arguments: { name: call.name, arguments: call.arguments } } as any;
-    if (call && current.face === 'ptc') call = { name: 'run_code', arguments: { code: `const result = await tools.${call.name}(${JSON.stringify(call.arguments)}); return result;`, description: 'Isolated computer transport test' } } as any;
+    if (call && current.face === 'ptc') call = { name: 'run_code', arguments: { code: `const result = await tools.${call.name}(${JSON.stringify(call.arguments)}); console.log(JSON.stringify(result));`, description: 'Isolated computer transport test' } } as any;
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const emit = (type: string, value: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...value })}\n\n`);
     emit('message_start', { message: { id: 'computer-fixture', type: 'message', role: 'assistant', model: request.model, content: [], usage: { input_tokens: 128, output_tokens: 0 } } });
