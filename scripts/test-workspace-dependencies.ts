@@ -59,8 +59,8 @@ try {
     const sessionId = (await client.rpc('session/create', { request: { cwd: data, agentPreset: mode } })).sessionId;
     const catalog: string[] = await client.rpc('catalog', { sessionId }, false, '/workspace-dependency-test');
     const calls: readonly (readonly [string, Record<string, unknown>])[] = catalog.includes('run_code') ? [
-      ['run_code', { code: 'return await tools.describe_tools({names:["load_workspace_dependencies"]});', description: 'Inspect bundled workspace runtime tool schema' }],
-      ['run_code', { code: 'return await tools.load_workspace_dependencies({});', description: 'Read bundled Python and Node runtime paths' }],
+      ['run_code', { code: 'console.log(await tools.describe_tools({names:["load_workspace_dependencies"]}));', description: 'Inspect bundled workspace runtime tool schema' }],
+      ['run_code', { code: 'console.log(await tools.load_workspace_dependencies({}));', description: 'Read bundled Python and Node runtime paths' }],
     ] as const : [
       ['describe_tools', { names: ['load_workspace_dependencies'] }],
       ['invoke_tool', { name: 'load_workspace_dependencies', arguments: {} }],
