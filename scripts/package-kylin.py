@@ -98,7 +98,14 @@ if args.runtime_source:
         assert wasm_archive.is_file() and sha(wasm_archive) == 'ca6f0dc6189c2f8a9bf6cc489a04a4ee547b7b747fa0739d2d651e843137301a', 'Expected the verified libreoffice-kit-wasm 0.2.4 archive'
         with tarfile.open(wasm_archive) as bundle:
             assert all(m.name.startswith('package/') and '..' not in Path(m.name).parts and (m.isdir() or m.isfile()) for m in bundle)
-            bundle.extractall(work / 'office-wasm', filter='data')
+            for member in bundle:
+                target = work / 'office-wasm' / member.name
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with target.open('xb') as out:
+                        shutil.copyfileobj(bundle.extractfile(member), out)
         new_packages[wasm] = work / 'office-wasm/package'
         assert wasm in new_packages and read(new_packages[wasm] / 'package.json')['version'] == '0.2.4', 'Supply the portable 0.2.4 Office engine for LoongArch'
         # Remove superseded Harness JS packages only when the new graph no longer ships them.
