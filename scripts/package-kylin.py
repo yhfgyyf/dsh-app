@@ -219,6 +219,21 @@ for name in read(runtime / 'package.json')['dependencies']:
 
 # The LoongArch SDK, its old-world native addons and the portable Office engine remain available offline.
 if core == '0.3.0-alpha.1':
+    # Liftoff on the old-world Node build fails inside LibreOfficeKit initialization.
+    # TurboFan converts the same document, but cold compilation needs a longer timeout.
+    launcher = runtime / 'bin/node'
+    command = 'exec "$dsh_runtime_root/node/bin/node" --experimental-strip-types --expose-internals "$@"'
+    original = launcher.read_text()
+    assert original.count(command) == 1, 'Review the Kylin Node launcher before changing its WASM flags'
+    launcher.write_text(original.replace(command, command.replace('--experimental-strip-types', '--no-liftoff --experimental-strip-types')))
+    subprocess.run(['/bin/sh', '-n', str(launcher)], check=True)
+    office_service = runtime / 'node_modules/@deepseek-ai/dsh-office-kit/lib/index.js'
+    assert sha(office_service) == '5b1b64f5f362134046eed99e051b69aab0c92a0e97407c679487a8edb5aec195', 'Review the upstream Office timeout'
+    default_timeout = 'timeoutMs: z.natural().min(1).max(2147483647).default(6e4)'
+    service = office_service.read_text()
+    assert service.count(default_timeout) == 1
+    office_service.write_text(service.replace(default_timeout, default_timeout.replace('6e4', '3e5')))
+    build['officeWasm'] = {'nodeFlag': '--no-liftoff', 'defaultTimeoutMs': 300000}
     removed_bytes = 0
     for path in runtime.rglob('*.map'):
         if path.is_file() and re.search(r'\.(?:[cm]?[jt]sx?|css)\.map$', path.name):
