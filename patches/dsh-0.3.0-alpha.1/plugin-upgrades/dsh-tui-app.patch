@@ -1,5 +1,5 @@
 diff --git a/cordis.patch.yml b/cordis.patch.yml
-index ee3a0b7..6f329f4 100644
+index ee3a0b7..ddbb0c8 100644
 --- a/cordis.patch.yml
 +++ b/cordis.patch.yml
 @@ -22,14 +22,16 @@
@@ -41,7 +41,7 @@ index ee3a0b7..6f329f4 100644
    disabled: true
  - id: tool-workflow
    disabled: true
-@@ -85,22 +89,19 @@
+@@ -85,22 +89,21 @@
      - id: subagent-model-selection-settings
        name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
  
@@ -56,8 +56,10 @@ index ee3a0b7..6f329f4 100644
      # host-only experiments work directly in the TUI process.
      - id: cordis-host-runner
        name: '@deepseek-ai/dsh-cordis-host-runner'
-+    - id: cordis-inspect-providers
-+      name: '@deepseek-ai/dsh-tool-cordis/host'
++    - id: connection
++      name: '@deepseek-ai/dsh-client-connection'
++    - id: file-upload
++      name: '@deepseek-ai/dsh-client-file-upload'
  
 -    # The shipped roster path is injected by the dsh profile composer; the
 -    # settings.yaml agent-presets.default value remains the default for new
@@ -70,7 +72,7 @@ index ee3a0b7..6f329f4 100644
        config:
          default: standard
  
-@@ -124,3 +125,514 @@
+@@ -124,3 +127,514 @@
          preset: !!js ctx.tuiStartup.preset ?? undefined
          images: !!js ctx.tuiStartup.images ?? []
          videos: !!js ctx.tuiStartup.videos ?? []

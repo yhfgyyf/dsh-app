@@ -29,6 +29,7 @@ export function apply(ctx) {
 await writeFile(join(data, 'core/desktop.patch.yml'), '- id: audit-bundle\n  config:\n    enabled: false\n- insert:\n    - id: audit-test-inspect\n      name: ' + JSON.stringify(inspectPlugin) + '\n');
 await writeFile(join(home, 'settings.yaml'), 'agent-default-model:\n  provider: deepseek-official\n  model: deepseek-flash\n');
 const core = new DesktopRuntime({ runtimeRoot, entry: join(runtimeRoot, 'app/index.ts'), home: join(data, 'core'), configHome: home, cwd: data, onExit: () => {} });
+const inspectProviders = ['Config', 'Event', 'Runtime', 'Service', 'Tool'];
 const results = [];
 let client;
 let status = 'pass';
@@ -78,23 +79,23 @@ try {
     assert.equal(result.value, 'audit');
     results.push({ name: 'switch standard to audit while Cordis session remains open', status: 'pass' });
     const third = await create('audit');
-    assert.deepEqual((await inspect(third)).sort(), ['Config', 'Event', 'Service', 'Tool']);
+    assert.deepEqual((await inspect(third)).sort(), inspectProviders);
     results.push({ name: 'two audit sessions and a Cordis session coexist', status: 'pass' });
     for (const [id, preset] of [[first, 'standard'], [second, 'standard'], [third, 'cordis'], [second, 'audit'], [third, 'audit'], [second, 'minimal'], [second, 'audit']]) {
       assert.equal(await select(id, preset), preset);
-      assert.deepEqual((await inspect(third)).sort(), ['Config', 'Event', 'Service', 'Tool']);
+      assert.deepEqual((await inspect(third)).sort(), inspectProviders);
     }
     results.push({ name: 'switch away and back repeatedly without losing shared inspection', status: 'pass' });
     await select(second, 'standard'); await select(third, 'standard');
     // DSH retains standing preset mounts for cold history reads until Host disposal.
-    assert.deepEqual((await inspect(first)).sort(), ['Config', 'Event', 'Service', 'Tool']);
+    assert.deepEqual((await inspect(first)).sort(), inspectProviders);
     await select(first, 'audit');
-    assert.deepEqual((await inspect(first)).sort(), ['Config', 'Event', 'Service', 'Tool']);
+    assert.deepEqual((await inspect(first)).sort(), inspectProviders);
     results.push({ name: 'cached standing presets preserve inspection across switch away and remount', status: 'pass' });
     for (const preset of [...presetIds, 'standard']) {
       assert.equal(await select(second, preset), preset);
       assert.equal(await readPreset(second), preset, `${preset}: selected mode must match session history`);
-      assert.deepEqual((await inspect(first)).sort(), ['Config', 'Event', 'Service', 'Tool']);
+      assert.deepEqual((await inspect(first)).sort(), inspectProviders);
     }
     results.push({ name: 'switch through standard, ptc, minimal, cordis, audit and auto with matching session projections', status: 'pass' });
 
@@ -109,7 +110,7 @@ try {
       assert.ok(listed.some(session => session.sessionId === id), `${preset}: saved session must survive restart`);
       assert.equal(await readPreset(id), preset, `${preset}: restored projection must match`);
       assert.equal(await select(id, preset), preset, `${preset}: restored session must mount its preset`);
-      assert.deepEqual((await inspect(id)).sort(), ['Config', 'Event', 'Service', 'Tool']);
+      assert.deepEqual((await inspect(id)).sort(), inspectProviders);
     }
     results.push({ name: 'saved audit and auto sessions reopen and mount after a cold runtime restart', status: 'pass' });
     console.log('PASS', results.map(x => x.name).join('; '));

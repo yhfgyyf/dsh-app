@@ -313,12 +313,12 @@
       "repository": "yhfgyyf/dsh-tui-app",
       "commit": "cb01f12bc36ca1664f157ff6b10c853d32ae7cf1",
       "version": "0.2.0",
-      "patchSha256": "7946878ab211a7869b7a1b892b820897021abb2d8c3bc28af60ffa5193e40f46",
+      "patchSha256": "96e2697a0c2fe494dd3360cfd52c92ef091c24b199e198f4391647291f9e9e7e",
       "files": [
         {
           "path": "cordis.patch.yml",
           "before": "423fec4c4ce717461ba3109ddbded4af06d1edb39a8b0ae06e9f597c6dc73c81",
-          "after": "31f3364a97701acc7af23e2c45c4dc7993e80a1500b5ac8212409d9af26e456e",
+          "after": "cfe72271bab53192c43ce2265ce7f5f536e157b00f4d66e43050effa3a5f20ae",
           "beforeMode": "100644",
           "afterMode": "100644"
         },

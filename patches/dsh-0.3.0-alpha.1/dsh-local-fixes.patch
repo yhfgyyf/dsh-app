@@ -82980,3 +82980,30 @@ diff --git a/@deepseek-ai/dsh-client-modules/lib/index.js b/@deepseek-ai/dsh-cli
  			baseline
  		});
  		return true;
+diff --git a/@deepseek-ai/dsh-credentials-local/lib/index.js b/@deepseek-ai/dsh-credentials-local/lib/index.js
+--- a/@deepseek-ai/dsh-credentials-local/lib/index.js
++++ b/@deepseek-ai/dsh-credentials-local/lib/index.js
+@@ -460,15 +460,20 @@
+ 		};
+ 		await this.loadInitial();
+ 		if (!this.spec.watch) return;
+-		const watcher = watch(await canonicalizeWatchPath(this.spec.filename), {
++		// Atomic writes replace the file inode. Follow the directory entry across replacements.
++		const filename = await canonicalizeWatchPath(this.spec.filename);
++		const parent = dirname(filename);
++		const watcher = watch(parent, {
++			depth: 0,
++			ignored: (path) => path !== parent && path !== filename,
+ 			ignoreInitial: true,
+ 			awaitWriteFinish: {
+ 				stabilityThreshold: this.spec.debounceMs,
+ 				pollInterval: Math.max(1, Math.min(this.spec.debounceMs, 10))
+ 			}
+ 		});
+-		watcher.on("all", () => {
+-			if (this.closed) return;
++		watcher.on("all", (_event, path) => {
++			if (this.closed || path !== filename) return;
+ 			this.queueRefresh();
+ 		});
+ 		watcher.on("ready", () => {

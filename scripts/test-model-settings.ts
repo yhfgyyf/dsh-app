@@ -51,9 +51,9 @@ try {
   await check('both independent cores load existing shared providers and default model', async () => {
     for (const client of [a, b]) {
       await until(async () => !!(await namespace(client, 'llm-pi-ai'))?.value.providers['desktop-shared']);
-      await until(async () => (await client.rpc('session/modelCatalog')).default.provider === 'desktop-shared');
+      await until(async () => (await client.rpc('models/catalog')).default.provider === 'desktop-shared');
       assert.partialDeepStrictEqual((await namespace(client, 'llm-pi-ai')).value.providers['desktop-shared'], profile);
-      const catalog = await client.rpc('session/modelCatalog');
+      const catalog = await client.rpc('models/catalog');
       assert.equal(catalog.default.provider, 'desktop-shared');
       assert.equal(catalog.default.model, 'shared-model');
       assert.ok(JSON.stringify(catalog.groups).includes('shared-model'));
@@ -61,7 +61,7 @@ try {
   });
   await check('managed credentials and shared .env fallback expose status without secrets', async () => {
     for (const client of [a, b]) {
-      assert.deepEqual(await credential(client, 'DESKTOP_SHARED_TEST_KEY'), { configured: true, source: 'file', writable: true });
+      assert.deepEqual(await credential(client, 'DESKTOP_SHARED_TEST_KEY'), { configured: true, source: 'file', writable: true, masked: '•'.repeat('disposable-test-value'.length) });
       assert.deepEqual(await credential(client, 'DESKTOP_DOTENV_TEST_KEY'), { configured: true, source: 'user-env', writable: true });
     }
   });

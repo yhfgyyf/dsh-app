@@ -101,6 +101,11 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+      - name: Exercise the retained preview installer lifecycle
+        if: inputs.settings_preview
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1
       - name: Full unit tests
         run: npm test
       - name: Remote pairing, native settings and shared Host sessions

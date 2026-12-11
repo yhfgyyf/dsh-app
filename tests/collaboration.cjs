@@ -507,7 +507,9 @@ async function run(event) {
   await until(async () => !(await rpc('pluginManager/listBundles')).find(b => b.name === 'dsh-p2p-collab').enabled, 'Plugin did not disable');
   await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"][aria-checked="false"]')&&!Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='协作空间')`), 'Disabled plugin disappeared from Plugins or left an active sidebar');
   report.checks.push('Actual Plugins switch disables collaboration and retains its card for later re-enabling');
+  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"][aria-checked="false"]:not(:disabled)')`), 'Collaboration switch remained busy after disabling');
   await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]').click()`);
+  await until(async () => (await rpc('pluginManager/listBundles')).find(b => b.name === 'dsh-p2p-collab').enabled, 'Plugin did not re-enable');
   await until(()=>js(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='协作空间')`),'Registered workspace did not return after re-enabling');
   await click('协作空间');
   await until(()=>js(`!!document.querySelector('[data-testid="collab-page"] .collab-task')`),'Re-enabled catalog missing');
