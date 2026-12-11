@@ -82,6 +82,9 @@ jobs:
           $env:DSH_TEST_EXECUTABLE = Join-Path $install 'DSH Desktop.exe'
           node tests/settings-controls.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:DSH_TEST_DESKTOP_RUNTIME = Join-Path $install 'resources/runtime'
+          node scripts/fixture.ts --check-harness-030
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $preview = New-Item -ItemType Directory -Path 'release/settings-preview'
           $name = Split-Path -Leaf $artifact.installer
           Copy-Item -LiteralPath $artifact.installer -Destination $preview.FullName

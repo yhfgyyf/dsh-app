@@ -82926,3 +82926,57 @@ diff --git a/@earendil-works/pi-ai/dist/api/openai-completions.js b/@earendil-wo
                      };
                  });
              }
+diff --git a/@deepseek-ai/dsh-client-modules/lib/index.js b/@deepseek-ai/dsh-client-modules/lib/index.js
+--- a/@deepseek-ai/dsh-client-modules/lib/index.js
++++ b/@deepseek-ai/dsh-client-modules/lib/index.js
+@@ -527,6 +527,20 @@
+ 	return hash.digest("hex").slice(0, HASH_REVISION_LENGTH);
+ }
+ /** Identify an entry's build from filesystem metadata without hashing its contents. */
++// Older Univer clients bundle React DOM 18 only to call createPortal. Use
++// the host's portal implementation on the two reviewed, unmodified clients.
++function desktopClientBundle(id, path) {
++	const bytes = readFileSync(path);
++	if (id !== "dsh-univer-office") return bytes;
++	const hash = createHash("sha256").update(bytes).digest("hex");
++	if (hash !== "df478f1ee572440e0b779728c9684b36c61809c36961e42d659a3486894b4ac7" &&
++	    hash !== "7b84ae55c73441848bd9c64af7ea0d4b8bdb652b7ae65a22543291190b75292e") return bytes;
++	return Buffer.from(bytes.toString("utf8").replace("__toESM(require_react_dom(), 1)", '__toESM(require("react-dom"), 1)'));
++}
++function desktopArtifactRevision(id, baseline) {
++	const rev = artifactRevision(baseline);
++	return id === "dsh-univer-office" ? rev + "-desktop-react19" : rev;
++}
+ function artifactRevision(baseline) {
+ 	return framedHash("plugin-artifact", [
+ 		String(baseline.mtimeMs),
+@@ -1021,9 +1035,9 @@
+ 		const record = this.table.get(id);
+ 		if (record === void 0) return void 0;
+ 		const baseline = this.captureArtifactBaseline(record.meta.clientPath);
+-		const rev = artifactRevision(baseline);
++		const rev = desktopArtifactRevision(id, baseline);
+ 		if (rev === record.entry.rev) return rev;
+-		const bundle = readFileSync(record.meta.clientPath);
++		const bundle = desktopClientBundle(id, record.meta.clientPath);
+ 		record.baseline = baseline;
+ 		record.entry = {
+ 			...record.entry,
+@@ -1302,7 +1316,7 @@
+ 		if (source === void 0) return this.table.delete(packageName);
+ 		const { clientPath } = source.meta;
+ 		const baseline = this.readClientBundle(packageName, clientPath, () => this.captureArtifactBaseline(clientPath));
+-		const entry = graphRow(packageName, artifactRevision(baseline), source.meta, source.isolationMode);
++		const entry = graphRow(packageName, desktopArtifactRevision(packageName, baseline), source.meta, source.isolationMode);
+ 		const current = this.table.get(packageName);
+ 		if (current?.sourceKey === source.sourceKey && isDeepStrictEqual(current.meta, source.meta) && isDeepStrictEqual(current.entry, entry)) return false;
+ 		this.table.set(packageName, {
+@@ -1311,7 +1325,7 @@
+ 			loaderName: source.loaderName,
+ 			sourceKey: source.sourceKey,
+ 			meta: source.meta,
+-			bundle: this.readClientBundle(packageName, clientPath, () => readFileSync(clientPath)),
++			bundle: this.readClientBundle(packageName, clientPath, () => desktopClientBundle(packageName, clientPath)),
+ 			baseline
+ 		});
+ 		return true;

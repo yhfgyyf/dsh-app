@@ -17,7 +17,7 @@ zip.file('chat_session_index.json', JSON.stringify([{ id, title, pinned: false, 
 zip.file('chat_sessions/' + id + '.json', JSON.stringify({ id, title, inserted_at: stamp, messages: [
   msg('USER', 'REQUEST', 'Import verification', 1), msg('ASSISTANT', 'RESPONSE', 'Reply preserved', 2),
 ] }));
-const client = await connectFixture();
+const client = await connectFixture(process.env.DSH_TEST_CONNECTION_FILE);
 try {
   const device = await client.rpc('deviceHub/list');
   assert.ok(device && typeof device === 'object' && Object.values(device).some(Array.isArray));

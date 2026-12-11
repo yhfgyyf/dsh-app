@@ -109,6 +109,12 @@ async function verifySettings(page) {
   await stepButton.filter({ hasText: /^简洁$/ }).waitFor();
   assert.equal(await toggle.getAttribute('aria-checked'), String(original !== 'true'));
   await toggle.click();
+  await waitForSetting(page, 'ui-settings', 'enabled', original === 'true');
+  // Restoring the code view can remount the dialog. Read both restored values
+  // from a fresh renderer, after the Host has persisted the switch.
+  await page.reload();
+  await openSettings(page);
+  assert.equal(await toggle.getAttribute('aria-checked'), original);
   await stepButton.click();
   await page.getByRole('menuitem', { name: '标准', exact: true }).click();
   await dialog.getByRole('button', { name: '标准', exact: true }).waitFor();

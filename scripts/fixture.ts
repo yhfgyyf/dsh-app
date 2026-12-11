@@ -1,11 +1,14 @@
 import { createServer } from 'node:http';
 import { DesktopRuntime } from '../src/main/runtime.ts';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const data = resolve(root, '.test-data');
+const fixtures = resolve(root, '.test-data');
+await mkdir(fixtures, { recursive: true });
+const verifyHarness = process.argv.includes('--check-harness-030');
+const data = verifyHarness ? await mkdtemp(join(fixtures, 'harness-030-')) : fixtures;
 const home = join(data, 'fixture-owned');
 const workspace = join(data, 'workspace');
 await mkdir(home, { recursive: true });
@@ -87,8 +90,15 @@ await new Promise<void>((resolve, reject) => { mock.once('error', reject); mock.
 const mockPort = (mock.address() as { port: number }).port;
 await writeFile(join(home, 'desktop.patch.yml'), `- id: llm-deepseek\n  config:\n    baseURL: http://127.0.0.1:${mockPort}\n    apiKeyEnv: DSH_DESKTOP_FIXTURE_KEY\n    maxTokens: 4096\n- id: agent-preset-registry\n  config:\n    default: standard\n`);
 process.env.DSH_DESKTOP_FIXTURE_KEY = 'desktop-local-fixture';
-const core = new DesktopRuntime({ runtimeRoot: join(root, '.runtime'), entry: join(root, '.runtime/app/index.ts'), home, cwd: workspace, onExit: code => { mock.close(); process.exitCode = code ?? 1; } });
+const runtimeRoot = process.env.DSH_TEST_DESKTOP_RUNTIME ?? join(root, '.runtime');
+const core = new DesktopRuntime({ runtimeRoot, entry: join(runtimeRoot, 'app/index.ts'), home, cwd: workspace, onExit: code => { mock.close(); process.exitCode = code ?? 1; } });
 const ready = await core.start();
 await writeFile(join(data, 'fixture-connection.json'), JSON.stringify({ owner: 'dsh-desktop-test', ...ready, pid: core.child!.pid, mockPort }), { mode: 0o600 });
 console.log(`Independent desktop fixture ready (${ready.graph.entries.length} client modules).`);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { void core.stop().finally(() => mock.close()); });
+
+if (verifyHarness) {
+  process.env.DSH_TEST_CONNECTION_FILE = join(data, 'fixture-connection.json');
+  try { await import('./test-harness-030.ts'); }
+  finally { await core.stop(); mock.close(); }
+}
