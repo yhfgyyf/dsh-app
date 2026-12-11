@@ -47,7 +47,8 @@ try {
   const create = async () => (await client!.rpc('session/create', { request: { cwd: data, agentPreset: 'standard' } })).sessionId as string;
   const catalog = (sessionId: string) => client!.rpc('catalog', { sessionId }, false, '/browser-use-test');
   const call = async (sessionId: string, name: string, args: object) => {
-    const result = await client!.rpc('execute', { sessionId, name, arguments: args }, false, '/browser-use-test');
+    // A cold Windows browser and its MCP server can outlive the fixture's ordinary 20s RPC deadline.
+    const result = await client!.rpc('execute', { sessionId, name, arguments: args }, false, '/browser-use-test', 75000);
     assert.equal(result.isError, false, JSON.stringify(result));
     return result;
   };

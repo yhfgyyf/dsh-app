@@ -16,9 +16,9 @@ export async function connectFixture(connectionFile: string | URL = new URL('../
   const cookie = response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
   assert.ok(cookie);
   const headers = { cookie, origin: config.endpoint, 'content-type': 'application/json' };
-  const rpc = async (method: string, args: object = {}, allowFailure = false, channel = '/api') => {
+  const rpc = async (method: string, args: object = {}, allowFailure = false, channel = '/api', timeoutMs = 20000) => {
     const rpcId = randomUUID();
-    const response = await fetch(config.endpoint + channel + '/' + method, { method: 'POST', headers, body: JSON.stringify({ type: 'client-request', rpcId, method, payload: { args } }), signal: AbortSignal.timeout(20000) }).catch(error => {
+    const response = await fetch(config.endpoint + channel + '/' + method, { method: 'POST', headers, body: JSON.stringify({ type: 'client-request', rpcId, method, payload: { args } }), signal: AbortSignal.timeout(timeoutMs) }).catch(error => {
       const tool = 'name' in args && typeof args.name === 'string' ? ` (${args.name})` : '';
       const cause = error.cause as { code?: string; message?: string } | undefined;
       throw new Error(`Fixture RPC ${channel}/${method}${tool} failed: ${error.name}${cause ? ` (${cause.code ?? cause.message})` : ''}`, { cause: error });
