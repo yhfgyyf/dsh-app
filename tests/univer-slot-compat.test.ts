@@ -11,9 +11,17 @@ import * as ReactJsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as Cordis from '@deepseek-ai/cordis';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
-import * as UiSlots from '@deepseek-ai/dsh-client-ui-slots';
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots';
-import { createDesktopModuleFacade, DesktopSlotCore, legacyUniverMatch } from '../src/renderer/univer-slot-compat.ts';
+import type { SlotCore as SlotType } from '@deepseek-ai/dsh-client-ui-slots';
+import { createDesktopModuleFacade, legacyUniverMatch } from '../src/renderer/univer-slot-compat.ts';
+
+import { adaptUniverSlotCore } from '../src/renderer/univer-slot-core.ts';
+const slotBundle = await readFile(new URL('../.runtime/node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js', import.meta.url), 'utf8');
+let UiSlots!: { SlotCore: typeof SlotType };
+runInNewContext(slotBundle, { queueMicrotask, window: { __ModuleLoader__: { load(row: any) {
+  if (row.chunk === undefined) UiSlots = row.factory(() => { throw new Error('Unexpected slot bundle dependency'); });
+} } } });
+const { SlotCore } = UiSlots;
+const DesktopSlotCore = adaptUniverSlotCore(SlotCore);
 
 const name = 'conversation.chat.turnTail';
 const registrant = 'dsh-univer-office';
@@ -26,7 +34,7 @@ function fixture(Core: typeof SlotCore = DesktopSlotCore) {
   return slots;
 }
 
-function register(slots: SlotCore, options: Record<string, unknown>, render: any = component) {
+function register(slots: SlotType, options: Record<string, unknown>, render: any = component) {
   return slots.register(options as never, render);
 }
 
@@ -190,12 +198,12 @@ test('legacy Univer adapter is scoped to its conversation definition', () => {
 test('actual module Loader and SlotRegistry identify the legacy contribution by package name', async () => {
   const dependencies: Record<string, unknown> = {
     react: React, 'react-dom': ReactDom, 'react-dom/client': ReactDomClient, 'react/jsx-runtime': ReactJsxRuntime,
-    '@deepseek-ai/cordis': Cordis, '@deepseek-ai/dsh-client-ui-slots': { ...UiSlots, SlotCore: DesktopSlotCore },
+    '@deepseek-ai/cordis': Cordis, '@deepseek-ai/dsh-client-ui-slots/client': { ...UiSlots, SlotCore: DesktopSlotCore },
   };
   async function evaluate(packageName: string) {
     let exports: any;
     runInNewContext(await readFile(join(runtimeNodeModules, '@deepseek-ai', packageName, 'lib/client.js'), 'utf8'), {
-      console, URL, queueMicrotask,
+      console, URL, structuredClone, queueMicrotask,
       document: { querySelectorAll: () => [], head: { querySelectorAll: () => [] } },
       window: { __ModuleLoader__: { load(entry: any) { exports = entry.factory((name: string) => {
         assert.ok(name in dependencies, name); return dependencies[name];
@@ -212,7 +220,7 @@ test('actual module Loader and SlotRegistry identify the legacy contribution by 
   const target = createDesktopModuleFacade();
   let fiberName: string | undefined;
   const modules = clientModules.createClientModuleSystem(target, { id: 'bootstrap', exports: {} }, {
-    boot: graph, staticModules: dependencies,
+    boot: graph, staticModules: Object.entries(dependencies).map(([id, value]) => ({ id, factory: () => value })),
     async loadBundle() {
       target.load({ id: registrant, factory: () => ({ apply(ctx: any) {
         fiberName = ctx.fiber.name;

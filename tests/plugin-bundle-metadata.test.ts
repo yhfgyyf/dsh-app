@@ -52,7 +52,7 @@ test('detail metadata follows the resolved profile package through the real mana
     await writeFile(profileManifest, JSON.stringify({ ...JSON.parse(await readFile(profileManifest, 'utf8')),
       dependencies: { [bundleName]: '0.2.0' } }));
     const profile = loadProfileDirectory('metadata-test', profileDir, installAnchor);
-    const profileContext = { name: 'desktop', dir: profileDir, patchPath: profile.patchPath, installAnchor,
+    const profileContext = { overlayPaths: [], name: 'desktop', dir: profileDir, patchPath: profile.patchPath, installAnchor,
       startedBundles: profile.layers.map((layer: any) => layer.packageName), cwd: home, home, overlays: [] };
     const resolution = await createRuntimeResolution({ installAnchor, profile });
     const rootConfig = join(profileDir, 'cordis.yml');

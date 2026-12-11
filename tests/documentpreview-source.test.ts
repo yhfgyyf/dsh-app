@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const runtimeNodeModules = process.env.DSH_OVERLAY_TEST_RUNTIME ?? fileURLToPath(new URL('../.runtime/node_modules', import.meta.url));
 const source = await readFile(join(runtimeNodeModules, '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.js'), 'utf8');
-const storeStart = source.indexOf('//#region lib/types/client/store.js');
-const storeEnd = source.indexOf('//#endregion', storeStart);
+const storeStart = source.indexOf('function fresh()');
+const storeEnd = source.indexOf('\n    }', source.indexOf('function createTextStore()', storeStart)) + 6;
 const viewStart = source.indexOf('function TextPreview(');
 const viewEnd = source.indexOf('const mode = selected?.loading;', viewStart);
 assert.ok(storeStart > 0 && storeEnd > storeStart && viewStart > 0 && viewEnd > viewStart);

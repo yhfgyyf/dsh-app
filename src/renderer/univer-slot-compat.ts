@@ -1,14 +1,3 @@
-import { createElement, type ComponentType } from 'react';
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots';
-
-type RuntimeRegistration = {
-  name: string;
-  registrant?: string;
-  id?: string;
-  select?: (props: Record<string, unknown>) => unknown;
-  [key: string]: unknown;
-};
-
 type ClientRegistration = { id: string; chunk?: string; factory(require: (name: string) => unknown): any };
 
 /** Univer 0.3.2 reads V3 tool-result wrappers; DSH V4 carries a tool message. */
@@ -41,10 +30,19 @@ function legacyUniverContext(ctx: any) {
 }
 
 /** Keep the public queue/live facade while naming the anonymous Univer plugin. */
-export function createDesktopModuleFacade() {
+type AdaptExports = (original: any, require: (name: string) => unknown) => Record<string, unknown>;
+
+export function createDesktopModuleFacade(adapters: Record<string, AdaptExports> = {}) {
   const pendingQueue: ClientRegistration[] = [];
   let sink: (registration: ClientRegistration) => void = registration => { pendingQueue.push(registration); };
   const load = (registration: ClientRegistration) => {
+    const adapt = Object.hasOwn(adapters, registration.id) && adapters[registration.id];
+    if (adapt && registration.chunk === undefined) {
+      return sink({ ...registration, factory(require) {
+        const original = registration.factory(require);
+        return { ...original, ...adapt(original, require) };
+      } });
+    }
     if (registration.id !== 'dsh-univer-office' || registration.chunk !== undefined) return sink(registration);
     sink({ ...registration, factory(require) {
       const exports = registration.factory(require);
@@ -63,19 +61,3 @@ export function createDesktopModuleFacade() {
   };
 }
 
-/** Adapt npm Univer 0.3.2's former chain contribution to the current list slot. */
-export class DesktopSlotCore extends SlotCore {
-  override register: SlotCore['register'] = ((options: RuntimeRegistration, component: ComponentType<any>) => {
-    if (options.registrant !== 'dsh-univer-office' || options.name !== 'conversation.chat.turnTail'
-      || options.id !== undefined || typeof options.select !== 'function') {
-      return super.register(options as never, component as never);
-    }
-    const { select, ...registration } = options;
-    function LegacyUniverTurnTail(props: Record<string, unknown>) {
-      const matched = select(props);
-      // Preserve the selector's null contract and React's child hook boundary.
-      return matched === null ? null : createElement(component, { ...props, matched });
-    }
-    return super.register({ ...registration, id: 'univer-turn-preview' } as never, LegacyUniverTurnTail as never);
-  }) as SlotCore['register'];
-}

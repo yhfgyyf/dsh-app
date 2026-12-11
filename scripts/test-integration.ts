@@ -81,7 +81,7 @@ try {
     assert.equal(session.frames[0].header.id, sessionId);
   });
   await check('model catalog, reasoning selection and durable session state', async () => {
-    catalog = await rpc('session/modelCatalog');
+    catalog = await rpc('models/catalog');
     const selected = await rpc('session/selectModel', { request: { sessionId, ...catalog.default, reasoningEffort: 'high' } });
     assert.equal(selected.selected.reasoningEffort, 'high');
     await control.wait(frames => frames.some(frame => frame.type === 'projection' && frame.sessionId === sessionId && projection(frame, 'modelSelection')));

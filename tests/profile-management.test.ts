@@ -42,10 +42,10 @@ test('profile management persists enablement, honors existing user config and re
     initProfile(profileDir, ['desktop-profile-fixture']);
     const start = async () => {
       const profile = loadProfileDirectory('desktop-profile-test', profileDir, installAnchor);
-      const profileContext = {
+      const profileContext = { overlayPaths: [legacyPatch],
         name: 'desktop', dir: profileDir, patchPath: profile.patchPath, installAnchor,
         startedBundles: profile.layers.map((layer: { packageName: string }) => layer.packageName),
-        cwd: home, home, overlays: loadOptionalPatches('desktop-profile-test', legacyPatch) ?? [],
+        cwd: home, home, 
         telemetryDisabledEnv: '1',
       };
       const resolution = await createRuntimeResolution({ installAnchor, profile });
@@ -100,7 +100,7 @@ test('desktop startup loads an installed bundle by package name with shared host
     await writeFile(join(bundle, 'index.mjs'), `import { Context } from '@deepseek-ai/cordis';
 export const inject = ['appReady', 'deepseekLlmApiExtensions'];
 export function apply(ctx) {
-  if (!(ctx.root instanceof Context)) throw new Error('Installed plugin must share the host Cordis runtime');
+  if (!(ctx instanceof Context)) throw new Error('Installed plugin must share the host Cordis runtime');
   process.send?.({ type: 'fixture-loaded' });
   ctx.appReady.onReady(() => {
     ctx.deepseekLlmApiExtensions.prepare({ body: {}, signal: AbortSignal.timeout(5000) })
@@ -120,6 +120,8 @@ export function apply(ctx) {
         DSH_DESKTOP_PORT: '0', DSH_TELEMETRY_DISABLED: '1' },
     });
     const core = child;
+    let diagnostics = '';
+    core.stderr?.on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-3000); });
     await new Promise<void>((resolve, reject) => {
       let fixtureLoaded = false;
       let ready = false;
@@ -134,7 +136,7 @@ export function apply(ctx) {
         if (message.type !== 'ready' && message.type !== 'fixture-inventory') return;
         try {
           if (message.type === 'ready') {
-            assert.equal(fixtureLoaded, true, 'Installed plugin applied using the shared host dependency');
+            assert.equal(fixtureLoaded, true, 'Installed plugin applied using the shared host dependency. ' + diagnostics);
             assert.ok(message.hostPlugins.includes(name));
             assert.ok(message.hostPlugins.includes('@deepseek-ai/dsh-plugin-manager'));
             ready = true;
@@ -151,6 +153,8 @@ export function apply(ctx) {
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) {
       const core = child;
+    let diagnostics = '';
+    core.stderr?.on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-3000); });
       await new Promise<void>(resolve => {
         const timer = setTimeout(() => core.kill('SIGKILL'), 5000);
         core.once('exit', () => { clearTimeout(timer); resolve(); });

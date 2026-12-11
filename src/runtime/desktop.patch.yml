@@ -11,9 +11,9 @@
   config:
     path: ':memory:'
     openAt: never
-- id: tool-executor-native
+- id: tool-registry-native
   disabled: !!js process.env.DSH_TOOLS_MODE === 'ptc'
-- id: tool-executor-ptc
+- id: tool-registry-ptc
   disabled: !!js process.env.DSH_TOOLS_MODE !== 'ptc' 
 - insert:
     - id: tool-session-control
@@ -30,6 +30,8 @@
       name: '@deepseek-ai/dsh-host-authentication-token'
     - id: ui-session-status
       name: '@deepseek-ai/dsh-client-ui-session-status'
+    - id: shared-texture
+      name: '@deepseek-ai/dsh-shared-texture'
     - id: office-kit
       name: '@deepseek-ai/dsh-office-kit'
       config:
@@ -56,6 +58,8 @@
       name: '@deepseek-ai/dsh-client-ui-agent-team'
     - id: ui-session-panel
       name: '@deepseek-ai/dsh-client-ui-session-panel'
+    - id: ui-file-actions
+      name: '@deepseek-ai/dsh-client-ui-file-actions'
     - id: ui-context-menu
       name: '@deepseek-ai/dsh-client-ui-context-menu'
     - id: schedule
@@ -122,8 +126,6 @@
       name: '@deepseek-ai/dsh-api-job-controller'
     - id: cordis-host-runner
       name: '@deepseek-ai/dsh-cordis-host-runner'
-    - id: cordis-inspect-providers
-      name: '@deepseek-ai/dsh-tool-cordis/host'
     - id: webserver
       name: '@deepseek-ai/dsh-host-webserver'
       config:
@@ -151,8 +153,22 @@
       name: '@deepseek-ai/dsh-client-shortcuts'
     - id: ui-shortcuts
       name: '@deepseek-ai/dsh-client-ui-shortcuts'
+    - id: script-realm
+      name: '@deepseek-ai/dsh-client-script-realm'
+    - id: script-realm-iframe
+      name: '@deepseek-ai/dsh-client-script-realm-iframe'
     - id: ui-layout
       name: '@deepseek-ai/dsh-client-ui-layout'
+    - id: ui-responsive
+      name: '@deepseek-ai/dsh-client-ui-responsive'
+    - id: ui-react
+      name: '@deepseek-ai/dsh-client-ui-react'
+    - id: ui-slots
+      name: '@deepseek-ai/dsh-client-ui-slots'
+    - id: ui-primitives
+      name: '@deepseek-ai/dsh-client-ui-primitives'
+    - id: ui-dockkit
+      name: '@deepseek-ai/dsh-client-ui-dockkit'
     - id: ui-renderer
       name: '@deepseek-ai/dsh-client-ui-renderer'
     - id: ui-session
@@ -171,6 +187,20 @@
       name: '@deepseek-ai/dsh-client-ui-sidebar-files'
     - id: ui-settings
       name: '@deepseek-ai/dsh-client-ui-settings'
+    - id: device-hub
+      name: '@deepseek-ai/dsh-device-hub'
+    - id: ui-device-info
+      name: '@deepseek-ai/dsh-client-ui-device-info'
+    - id: remote-connection
+      name: '@deepseek-ai/dsh-client-remote-connection'
+    - id: deepseek-chat-import
+      name: '@deepseek-ai/dsh-deepseek-chat-import'
+      config:
+        stagingDirectory: !!js dshHomePath('cache', 'deepseek-chat-import')
+    - id: ui-entry-customization
+      name: '@deepseek-ai/dsh-client-ui-entry-customization'
+    - id: ui-secret-mask
+      name: '@deepseek-ai/dsh-client-ui-secret-mask'
     - id: ui-settings-general
       name: '@deepseek-ai/dsh-client-ui-settings-general'
     - id: ui-settings-models

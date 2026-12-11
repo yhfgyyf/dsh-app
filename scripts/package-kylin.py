@@ -25,6 +25,7 @@ def copy(a, b):
 
 # Preserve the reviewed Electron shell and old-world native providers from this base.
 base_version = {
+    '6ff5f1a4576a3384e60d1a55388f60801a7e69c1d003960c54b9ec6b4e1d581d': '0.1.59-1',
     '1146ff60cb6272e98213347091027509e8b9c32ee784959cde8993d875ba07da': '0.1.58-1',
     '69df3d458308bf436405e35bbe6069c117fd335b1d121dcd26cc3a84fbde06b3': '0.1.56-1',
     'f0929fa2a090b5d7852f2f44054508b734a6567421d87858f962fb8c3d93ace2': '0.1.54-1',
@@ -48,7 +49,7 @@ assert read(runtime / 'kylin-build.json')['debianVersion'] == base_version
 pins = read(source / 'runtime/dependencies.json')
 core = pins['dsh']
 node_replaced = bool(args.node_distribution)
-if core == '0.2.3-alpha.2' and not node_replaced:
+if not node_replaced and base_version in ('0.1.58-1', '0.1.59-1'):
     previous = read(runtime / 'kylin-build.json')
     if previous['node'] != pins['node'] or previous.get('nodeSha256') != sha(runtime / 'node/bin/node'):
         raise ValueError('This core requires the tested Node 24.22.3 old-world SDK')
@@ -89,6 +90,13 @@ if args.runtime_source:
     copy(old_packages[speech], speech_port)
     for name, expected in speech_originals.items():
         assert sha(new_packages[speech] / 'lib' / name) == expected, 'Rebase the offline LoongArch speech port'
+    if core == '0.3.0-alpha.1':
+        wasm = '@deepseek-ai/libreoffice-kit-wasm'
+        assert wasm in new_packages and read(new_packages[wasm] / 'package.json')['version'] == '0.2.4', 'Supply the portable 0.2.4 Office engine for LoongArch'
+        # Remove superseded Harness JS packages only when the new graph no longer ships them.
+        for name, directory in old_packages.items():
+            if name.startswith('@deepseek-ai/dsh-') and name not in ports and name not in new_packages:
+                shutil.rmtree(directory)
     installed = []
     for name, directory in new_packages.items():
         if name in ports:
@@ -193,6 +201,24 @@ for name in ['dsh-p2p-collab', 'dsh-side-chat', 'dsh-univer-office', 'dsh-whale-
     assert not (runtime / 'node_modules' / name).exists() and not (runtime / 'plugins' / name).exists(), name
 for name in read(runtime / 'package.json')['dependencies']:
     assert read(runtime / 'node_modules' / name / 'package.json')['name'] == name, name
+
+# The LoongArch SDK, its old-world native addons and the portable Office engine remain available offline.
+if core == '0.3.0-alpha.1':
+    removed_bytes = 0
+    for path in runtime.rglob('*.map'):
+        if path.is_file() and re.search(r'\.(?:[cm]?[jt]sx?|css)\.map$', path.name):
+            removed_bytes += path.stat().st_size
+            path.unlink()
+    account = runtime / 'node_modules/@deepseek-ai/dsh-client-ui-settings-account'
+    client = (account / 'lib/client.js').read_text()
+    for path in (account / 'src/client/assets').glob('*'):
+        matches = [p for p in (account / 'lib/assets').glob(path.stem + '-*' + path.suffix)
+                   if p.name in client and re.fullmatch(r'[a-f0-9]+', p.stem[len(path.stem)+1:])]
+        if len(matches) == 1 and path.read_bytes() == matches[0].read_bytes():
+            removed_bytes += path.stat().st_size
+            path.unlink()
+    build['removedSourceMapAndDuplicateAssetBytes'] = removed_bytes
+    save(runtime / 'kylin-build.json', build)
 
 files, links, native, md5 = [], [], [], []
 for path in stage.rglob('*'):

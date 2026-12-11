@@ -1,18 +1,9 @@
-import * as React from 'react';
-import * as ReactJsxRuntime from 'react/jsx-runtime';
-import * as ReactDom from 'react-dom';
-import * as ReactDomClient from 'react-dom/client';
+import { createDesktopModuleFacade } from './univer-slot-compat.ts';
 import * as Cordis from '@deepseek-ai/cordis';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
 import * as ClientStore from '@deepseek-ai/dsh-client-store';
-import * as UiSlots from '@deepseek-ai/dsh-client-ui-slots';
-import * as UiPrimitives from '@deepseek-ai/dsh-client-ui-primitives';
-import * as UiDockkit from '@deepseek-ai/dsh-client-ui-dockkit';
 import * as Zod from 'zod';
-import * as ReactVirtual from '@tanstack/react-virtual';
 import type { ClientBundleRegistration } from '@deepseek-ai/dsh-client-modules/client';
-import { ArtifactMarkdown } from './artifact-markdown.tsx';
-import { createDesktopModuleFacade, DesktopSlotCore } from './univer-slot-compat.ts';
 import './updates.css';
 import { assertDesktopBoot, DESKTOP_PLUGIN_ID, withDesktopPlugin } from '../shared/dsh-boot.ts';
 import { applyIndexInjections } from './index-injections.ts';
@@ -20,11 +11,32 @@ import '../shared/desktop-api.ts';
 
 const target = window as unknown as { __ModuleLoader__: any };
 const root = document.getElementById('root')!;
-const status = ReactDomClient.createRoot(root);
-function Startup({ error }: { error?: string }) {
-  return <div className="desktop-startup"><strong>DSH Desktop</strong><p>{error ?? '正在加载会话、工具和设置…'}</p>{error && <button onClick={() => location.reload()}>重新加载</button>}</div>;
+function showStartup(error?: string) {
+  const status = document.createElement('div');
+  status.className = 'desktop-startup';
+  const title = document.createElement('strong');
+  title.textContent = 'DSH Desktop';
+  const message = document.createElement('p');
+  message.textContent = error ?? '正在加载会话、工具和设置…';
+  status.append(title, message);
+  if (error) {
+    const reload = document.createElement('button');
+    reload.textContent = '重新加载';
+    reload.onclick = () => location.reload();
+    status.append(reload);
+  }
+  root.replaceChildren(status);
 }
-status.render(<Startup />);
+showStartup();
+type ModuleFactory = (require: (name: string) => unknown) => Record<string, unknown>;
+declare const __DSH_SLOT_ADAPTER__: ModuleFactory;
+declare const __DSH_MARKDOWN_ADAPTER__: ModuleFactory;
+function rendererAdapter(id: string, adapter: ModuleFactory, exported: string, local: string) {
+  return (original: Record<string, unknown>, require: (name: string) => unknown) => {
+    const values = adapter(name => name === id ? original : require(name));
+    return { [exported]: exported === 'SlotCore' ? (values[local] as (base: unknown) => unknown)(original.SlotCore) : values[local] };
+  };
+}
 let context: Cordis.Context | undefined;
 // DSH's renderer installs shared component styles from each compiled module's metadata.
 function linkedModule(id: string, namespace: object, overrides?: Record<string, unknown>): ClientBundleRegistration {
@@ -41,7 +53,12 @@ async function bootDesktop() {
   assertDesktopBoot(boot);
   const hostGraph = boot.graph;
   const graph = withDesktopPlugin(hostGraph, (await window.dshDesktop!.getInfo()).version);
-  const facade = createDesktopModuleFacade();
+  const slots = '@deepseek-ai/dsh-client-ui-slots';
+  const primitives = '@deepseek-ai/dsh-client-ui-primitives';
+  const facade = createDesktopModuleFacade({
+    [slots]: rendererAdapter(slots, __DSH_SLOT_ADAPTER__, 'SlotCore', 'adaptUniverSlotCore'),
+    [primitives]: rendererAdapter(primitives, __DSH_MARKDOWN_ADAPTER__, 'MarkdownText', 'ArtifactMarkdown'),
+  });
   const queue = facade.pendingQueue;
   target.__ModuleLoader__ = facade;
   const loadScript = (url: string) => new Promise<void>((resolve, reject) => {
@@ -56,16 +73,12 @@ async function bootDesktop() {
   const [registration] = queue.splice(index, 1);
   const exports = registration.factory(name => { throw new Error(`Unexpected bootstrap external: ${name}`); });
   const platformModules = Object.entries({
-    react: React, 'react/jsx-runtime': ReactJsxRuntime, 'react-dom': ReactDom, 'react-dom/client': ReactDomClient, zod: Zod,
-    '@tanstack/react-virtual': ReactVirtual,
+    zod: Zod,
     '@deepseek-ai/cordis': Cordis,
   }).map(([id, value]) => ({ id, factory: () => value }));
   const modules = exports.createClientModuleSystem(facade, { id: registration.id, exports }, { boot: graph, staticModules: [
     ...platformModules,
     linkedModule('@deepseek-ai/dsh-client-store', ClientStore),
-    linkedModule('@deepseek-ai/dsh-client-ui-slots', UiSlots, { SlotCore: DesktopSlotCore }),
-    linkedModule('@deepseek-ai/dsh-client-ui-primitives', UiPrimitives, { MarkdownText: ArtifactMarkdown }),
-    linkedModule('@deepseek-ai/dsh-client-ui-dockkit', UiDockkit),
   ] });
   const ctx = context = new Cordis.Context();
   ctx.logger.exporter({ colors: false, export(message) {
@@ -89,11 +102,11 @@ async function bootDesktop() {
     }));
     throw new Error(`DSH 模块未激活：${details.join(', ')}`);
   }
-  status.unmount();
+  root.replaceChildren();
   await ctx.inject(['uiRenderer'], scope => {
     scope.effect(() => (scope.get('uiRenderer') as { mount(root: HTMLElement): () => void }).mount(root));
   });
   await window.dshDesktop!.ready();
 }
-void bootDesktop().catch(error => { console.error(error); status.render(<Startup error={error instanceof Error ? error.message : '启动失败'} />); });
+void bootDesktop().catch(error => { console.error(error); showStartup(error instanceof Error ? error.message : '启动失败'); });
 addEventListener('beforeunload', () => { void context?.fiber.dispose(); });

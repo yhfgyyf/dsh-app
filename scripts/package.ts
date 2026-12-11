@@ -10,6 +10,7 @@ import { runtimeManifest } from './runtime-manifest.ts';
 import { macSigningIdentity, machOFiles } from './macos-signing.ts';
 import { macSignature, verifyMacSigningContinuity } from '../src/main/macos-signature.ts';
 import { verifyComputerDriverBuild } from './build-computer-driver.ts';
+import { slimDesktopRuntime } from './slim-desktop-runtime.ts';
 import { prepareReleaseRuntime } from './prepare-release-runtime.ts';
 
 if (process.platform !== 'darwin') throw new Error('此打包脚本面向 macOS。');
@@ -41,6 +42,7 @@ await run('swift', [join(root, 'scripts/make-icon.swift'), iconset]);
 await run('iconutil', ['-c', 'icns', iconset, '-o', join(output, 'DSH.icns')]);
 const runtime = join(output, 'runtime');
 await cp(join(root, '.runtime'), runtime, { recursive: true, dereference: true });
+await slimDesktopRuntime(runtime, 'darwin', process.arch);
 const nativeFiles = developerId ? await machOFiles(runtime) : new Set<string>();
 const nodeEntitlements = join(output, 'node-entitlements.plist');
 if (developerId) {
@@ -52,7 +54,12 @@ if (developerId) {
 }
 const packaged = await packager({
   electronZipDir: values['electron-zip-dir'],
-  extraResource: [runtime], dir: staging, name: 'DSH Desktop', appBundleId: 'io.dsh.desktop', appVersion: version.version, buildVersion: version.version, platform: 'darwin', arch: process.arch as 'arm64' | 'x64', electronVersion: version.devDependencies.electron, out: output, asar: true, prune: false, icon: join(output, 'DSH.icns'), appCopyright: 'Independent desktop client for DeepSeek Harness', extendInfo: { NSHumanReadableCopyright: 'Independent desktop client for DeepSeek Harness', NSMicrophoneUsageDescription: '用于录制语音输入并转换为文字。' },
+  // Packager's default resource copy resolves relative links into the build tree.
+  extraResource: [],
+  afterCopyExtraResources: [async ({ buildPath }) => {
+    await cp(runtime, join(buildPath, 'DSH Desktop.app/Contents/Resources/runtime'), { recursive: true, verbatimSymlinks: true });
+  }],
+  dir: staging, name: 'DSH Desktop', appBundleId: 'io.dsh.desktop', appVersion: version.version, buildVersion: version.version, platform: 'darwin', arch: process.arch as 'arm64' | 'x64', electronVersion: version.devDependencies.electron, out: output, asar: true, prune: false, icon: join(output, 'DSH.icns'), appCopyright: 'Independent desktop client for DeepSeek Harness', extendInfo: { NSHumanReadableCopyright: 'Independent desktop client for DeepSeek Harness', NSMicrophoneUsageDescription: '用于录制语音输入并转换为文字。' },
   osxSign: {
     identity: signing.identity, identityValidation: developerId, keychain: signing.keychain,
     preAutoEntitlements: false, preEmbedProvisioningProfile: false,
@@ -79,7 +86,7 @@ if (developerId) {
   assert.ok(signature.timestamp, 'Formal app lacks a secure signing timestamp');
 } else console.warn('macOS: ad-hoc signing changes the permission identity between builds. This local test build is not ready for public distribution.');
 const continuity = values['previous-app'] ? await verifyMacSigningContinuity(values['previous-app'], app) : undefined;
-const sourceRuntime = await runtimeManifest(join(root, '.runtime'));
+const sourceRuntime = await runtimeManifest(runtime);
 const packagedRuntime = await runtimeManifest(join(app, 'Contents/Resources/runtime'));
 if (!developerId) assert.deepEqual(packagedRuntime, sourceRuntime, 'Packaged runtime differs from the tested runtime');
 else {
@@ -91,6 +98,7 @@ else {
 await writeFile(join(output, 'runtime-manifest.json'), JSON.stringify(packagedRuntime, null, 2));
 const archive = join(output, `DSH-Desktop-${version.version}-macOS-${process.arch}.zip`);
 await run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);
+await run('/usr/bin/python3', [join(root, 'scripts/filter-mac-archive.py'), archive]);
 // Verify the distributed ZIP, including its signature resource seal.
 const extracted = join(output, 'verification');
 await run('ditto', ['-x', '-k', archive, extracted]);

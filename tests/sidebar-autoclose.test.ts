@@ -8,24 +8,27 @@ import { createRequire } from 'node:module';
 // Execute the shipped store and pure docking engine without loading React UI dependencies.
 const runtimeNodeModules = process.env.DSH_OVERLAY_TEST_RUNTIME ?? fileURLToPath(new URL('../.runtime/node_modules', import.meta.url));
 const source = await readFile(join(runtimeNodeModules, '@deepseek-ai/dsh-client-ui-sidebar-right/lib/client.js'), 'utf8');
-const start = source.indexOf('//#region lib/types/client/stores.js');
-const end = source.indexOf('//#endregion', start);
-assert.ok(start > 0 && end > start);
-const storeSource = source.slice(start, end);
-const clientNodeModules = process.env.DSH_OVERLAY_TEST_CLIENT ?? fileURLToPath(new URL('../node_modules', import.meta.url));
-const requireClient = createRequire(join(clientNodeModules, '../package.json'));
-const dockkitSource = await readFile(requireClient.resolve('@deepseek-ai/dsh-client-ui-dockkit'), 'utf8');
-const engineStart = dockkitSource.indexOf('//#region lib/types/engine/tree.js');
-const engineEnd = dockkitSource.indexOf('//#region lib/types/components/measure.js', engineStart);
-assert.ok(engineStart > 0 && engineEnd > engineStart);
-const engineNames = [...new Set([...storeSource.matchAll(/_deepseek_ai_dsh_client_ui_dockkit\.([A-Za-z_][A-Za-z_0-9]*)/g)].map(match => match[1]))];
-assert.ok(engineNames.length > 0);
-const dockkit = new Function(`${dockkitSource.slice(engineStart, engineEnd)}\nreturn { ${engineNames.join(', ')} };`)();
-const createStore = new Function('_deepseek_ai_dsh_client_store', '_deepseek_ai_dsh_client_ui_dockkit', `
-  const pageAddress = kind => 'sidebar://' + kind;
-  ${storeSource}
-  return createSidebarRightStore;
-`)({ defineStore: (spec: unknown) => spec }, dockkit);
+const clientRequire = createRequire(new URL('../package.json', import.meta.url));
+function evaluateClient(bundle: string, dependencies: Record<string, unknown>) {
+  let result: any;
+  new Function('window', bundle)({ __ModuleLoader__: { load(row: any) {
+    if (row.chunk !== undefined) return;
+    result = row.factory((name: string) => name in dependencies ? dependencies[name] : clientRequire(name));
+  } } });
+  return result;
+}
+const primitives = { '@deepseek-ai/dsh-client-ui-primitives/client': {} };
+const dockkitSource = await readFile(join(runtimeNodeModules, '@deepseek-ai/dsh-client-ui-dockkit/lib/client.js'), 'utf8');
+const dockkit = evaluateClient(dockkitSource, primitives);
+const hook = 'function createSidebarRightStore(';
+assert.equal(source.split(hook).length, 2);
+// Expose the otherwise private factory in this in-memory copy of the shipped bundle.
+const sidebar = evaluateClient(source.replace(hook, ';exports.storeForTest=createSidebarRightStore;' + hook), {
+  ...primitives,
+  '@deepseek-ai/dsh-client-store': { defineStore: (spec: unknown) => spec },
+  '@deepseek-ai/dsh-client-ui-dockkit/client': dockkit,
+});
+const createStore = sidebar.storeForTest;
 
 function harness() {
   const spec = createStore(() => ({ kind: 'guide', title: 'Start' }));

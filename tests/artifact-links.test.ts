@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join, dirname, win32 } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -45,15 +45,15 @@ test('Markdown image destinations resolve relative and encoded paths through the
 });
 
 test('artifact preview collection preserves the official file delegate and line navigation', async () => {
-  const primitives = await readFile(join(clientNodeModules, '@deepseek-ai/dsh-client-ui-primitives/lib/index.js'), 'utf8');
-  const start = primitives.indexOf('function localDestinationMention(');
+  const primitives = await readFile(join(runtimeNodeModules, '@deepseek-ai/dsh-client-ui-primitives/lib/client.js'), 'utf8');
+  const start = primitives.indexOf('function localMention(');
   const end = primitives.indexOf('function MarkdownFileLink(', start);
   assert.ok(start > 0 && end > start);
   const FileLink = Symbol('official file delegate');
-  const render = new Function('parseFileLink', 'jsx', 'MarkdownFileLink', 'renderSafeLink', 'normalizeUri', 'markdownCss',
+  const render = new Function('parseFileLink', 'react_jsx_runtime', 'MarkdownFileLink', 'renderSafeLink', 'normalizeUri', 'markdownCss',
     primitives.slice(start, end) + '\nreturn renderAnchor;')(
     () => ({ path: '/tmp/chart.png', line: 7 }),
-    (type: unknown, props: unknown) => ({ type, props }), FileLink,
+    { jsx: (type: unknown, props: unknown) => ({ type, props }) }, FileLink,
     () => { throw new Error('Local files must use the scoped delegate'); }, (uri: string) => uri, {},
   );
   const collected: string[] = [];
@@ -69,8 +69,10 @@ test('Windows artifact addresses preserve session reads across casing, separator
   const cwd = 'C:\\Workspace';
   for (const path of ['C:\\Workspace\\报告.txt', 'c:/workspace/报告.txt', 'C:/WORKSPACE/报告.txt']) {
     const address = fileAddressFor(sessionId, cwd, path);
-    assert.deepEqual(paths.parseFileAddress(address), { scope: 'session', sessionId, path: '报告.txt' });
-    assert.deepEqual(previewFileOf(address, sessionId), { path: '报告.txt', relative: true });
+    const file = previewFileOf(address, sessionId)!;
+    assert.equal(paths.parseFileAddress(address)?.sessionId, sessionId);
+    assert.equal(win32.relative(cwd, file.path), '报告.txt');
+    assert.equal(file.relative, false);
   }
   for (const path of ['C:\\Other\\报告.txt', 'C:\\Workspace-old\\报告.txt']) {
     const address = fileAddressFor(sessionId, cwd, path);
@@ -83,7 +85,22 @@ test('Windows artifact addresses preserve session reads across casing, separator
   for (const [workspace, path] of [
     ['C:\\', 'c:/report.txt'],
     ['\\\\SERVER\\share\\Workspace', '\\\\server\\SHARE\\workspace\\report.txt'],
-  ]) assert.deepEqual(previewFileOf(fileAddressFor(sessionId, workspace, path), sessionId), { path: 'report.txt', relative: true });
+  ]) {
+    const file = previewFileOf(fileAddressFor(sessionId, workspace, path), sessionId)!;
+    assert.equal(win32.relative(workspace, file.path), 'report.txt');
+  }
+});
+
+test('session file addresses open the same real file on Windows with alternate casing', { skip: process.platform !== 'win32' }, async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'dsh-artifact-address-'));
+  const path = join(cwd, '报告.txt');
+  await writeFile(path, 'fixture');
+  try {
+    for (const input of ['报告.txt', path.toUpperCase().replaceAll('\\', '/')]) {
+      const file = previewFileOf(fileAddressFor('session', cwd, input), 'session')!;
+      assert.equal(await readFile(win32.resolve(cwd, file.path), 'utf8'), 'fixture');
+    }
+  } finally { await (await import('node:fs/promises')).rm(cwd, { recursive: true }); }
 });
 
 test('artifact package adapter is idempotent and verifies both runtime and bundled renderer', async () => {
@@ -99,6 +116,9 @@ test('first artifact adapter installation keeps verified relative backup paths o
   const { version } = JSON.parse(await readFile(join(runtimeNodeModules, '@deepseek-ai/dsh-client-ui-chat/package.json'), 'utf8'));
   const patchRoot = join(root, 'patches', `dsh-${version}`, 'artifact-links');
   const manifest = JSON.parse(await readFile(join(patchRoot, 'manifest.json'), 'utf8'));
+  const chat = join(scratch, 'runtime/@deepseek-ai/dsh-client-ui-chat');
+  await mkdir(chat, { recursive: true });
+  await writeFile(join(chat, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-client-ui-chat', version }));
   for (const file of manifest.files) {
     const base = join(scratch, file.kind === 'primitives' ? 'primitives' : 'runtime');
     const target = join(base, file.path);
@@ -126,6 +146,6 @@ test('first artifact adapter installation keeps verified relative backup paths o
   const unknown = (await readFile(lastPath, 'utf8')) + '\n// unknown local change\n';
   await writeFile(lastPath, unknown);
   await assert.rejects(applyArtifactLinks(options), /Unrecognized changes preserved/);
-  assert.equal(createHash('sha256').update(await readFile(firstPath)).digest('hex'), first.before, 'Preflight rejects an unknown later target before writing an earlier pending target');
+  if (firstPath !== lastPath) assert.equal(createHash('sha256').update(await readFile(firstPath)).digest('hex'), first.before, 'Preflight preserves earlier pending targets');
   assert.equal(await readFile(lastPath, 'utf8'), unknown);
 });

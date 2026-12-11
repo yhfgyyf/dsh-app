@@ -148,6 +148,8 @@ try {
   context = await boot('dsh-desktop', rootConfig, patches, async (ctx: any) => {
     context = ctx;
     installTaskNotifications(ctx, publishTaskEvent);
+    // The device connection service uses the authenticated listener's local origin.
+    ctx.provide('webApp', { getAdvertisedUrl: () => `http://127.0.0.1:${ctx.get('webServer').port}` });
     ctx.provide('launchEnvironment', launchEnvironment);
     ctx.provide('profileContext', profileContext);
     ctx.provide('appReady', appReady);
@@ -161,9 +163,9 @@ try {
   const modules = context.get('clientModules');
   if (!connection || !server || !modules) throw new Error('Desktop host services are incomplete.');
   // Authentication handshake only. This process has no Web App homepage or static fallback.
-  context.effect(() => server.register({ kind: 'exact', path: '/', auth: 'required', handler: (_req: any, res: any) => {
-    res.writeHead(204); res.end();
-  } }));
+  // The remote connector owns "/" and dispatches authenticated peers to index.html.
+  context.effect(() => server.register({ kind: 'exact', path: context.get('remoteConnection') ? '/index.html' : '/',
+    auth: 'required', resource: () => new Response(null, { status: 204 }) }));
   const endpoint = `http://127.0.0.1:${server.port}`;
   const entries: { label: string; url: string; open?: boolean }[] = [];
   context.emit(server, 'webserver/entry-url', endpoint, entries);

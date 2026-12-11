@@ -10,9 +10,8 @@ import { prepareLegacySettings, migrateProgressiveOverride, migrateRuntimePlugin
 const yaml = createRequire(new URL('../.runtime/package.json', import.meta.url))('yaml');
 test('0.2.2 profile migration preserves live YAML expressions through the Include dialect', async () => {
   const requireRuntime = createRequire(new URL('../.runtime/package.json', import.meta.url));
-  const { entryListSchema } = await import(pathToFileURL(requireRuntime.resolve('@deepseek-ai/cordis-plugin-include')).href);
-  const patchYaml = requireRuntime('js-yaml');
-  const dialect = { parse: (text: string) => patchYaml.load(text, { schema: entryListSchema }), stringify: (value: unknown) => patchYaml.dump(value, { schema: entryListSchema }) };
+  const { parseEntryYaml: parse, stringifyEntryYaml: stringify } = await import(pathToFileURL(requireRuntime.resolve('@deepseek-ai/cordis-plugin-include')).href);
+  const dialect = { parse, stringify };
   const home = await mkdtemp(join(tmpdir(), 'dsh-profile-expression-'));
   const file = join(home, 'cordis.patch.yml');
   const original = "- id: llm-deepseek\n  name: '@deepseek-ai/dsh-llm-deepseek'\n  disabled: !!js process.platform === 'win32'\n";
@@ -23,7 +22,7 @@ test('0.2.2 profile migration preserves live YAML expressions through the Includ
     const after = dialect.parse(await readFile(file, 'utf8'));
     assert.deepEqual(after[0].disabled, before[0].disabled);
     assert.equal(after[0].name, '@deepseek-ai/dsh-llm-deepseek-api-key');
-    assert.equal(await readFile(file + '.before-0.2.0-rc.1', 'utf8'), original);
+    assert.equal(await readFile(file + '.before-0.2.3-alpha.2', 'utf8'), original);
   } finally { await rm(home, { recursive: true, force: true }); }
 });
 test('schedule promotion removes only its retired bundle and preserves an exact rollback document', async () => {
@@ -60,11 +59,11 @@ test('0.2 upgrades the explicit DeepSeek plugin name while preserving models, se
     assert.deepEqual(migrated[0].config, rows[0].config);
     assert.deepEqual(migrated[1], rows[1]);
     assert.deepEqual(migrated[2].insert[0], { ...rows[2].insert![0], name: '@deepseek-ai/dsh-llm-deepseek-api-key' });
-    assert.equal(await readFile(file + '.before-0.2.0-rc.1', 'utf8'), original);
+    assert.equal(await readFile(file + '.before-0.2.3-alpha.2', 'utf8'), original);
     const once = await readFile(file, 'utf8');
     await migrateRuntimePluginNames([file], yaml);
     assert.equal(await readFile(file, 'utf8'), once);
-    assert.equal(await readFile(file + '.before-0.2.0-rc.1', 'utf8'), original);
+    assert.equal(await readFile(file + '.before-0.2.3-alpha.2', 'utf8'), original);
   } finally { await rm(home, { recursive: true, force: true }); }
 });
 test('legacy import merges shared models with existing desktop settings and migrates the selected preset once', async () => {
@@ -100,7 +99,7 @@ test('the former local progressive-tools override migrates to the bundled fix wi
   try {
     await migrateProgressiveOverride(home, yaml);
     assert.deepEqual(yaml.parse(await readFile(file, 'utf8')), [rows[0], { id: 'progressive-tools', disabled: false, config: { optionalEagerTools: ['fixture'] } }]);
-    assert.equal(await readFile(file + '.before-0.1.7', 'utf8'), original);
+    assert.equal(await readFile(file + '.before-0.2.3-alpha.2', 'utf8'), original);
     const once = await readFile(file, 'utf8');
     await migrateProgressiveOverride(home, yaml);
     assert.equal(await readFile(file, 'utf8'), once);

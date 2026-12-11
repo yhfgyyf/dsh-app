@@ -1,0 +1,12 @@
+{
+  "dsh": "0.3.0-alpha.1",
+  "files": [
+    {
+      "package": "@deepseek-ai/dsh-client-ui-plugin-manager",
+      "path": "@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js",
+      "before": "6fd58857df78dbf4b34b1af3f3056975ebd3291abc36373e4c2657f3bc59eede",
+      "after": "145fb57428b8ddb142fc75140701d2ee56d7f939b5a077ee3afe20ee94dd33c4",
+      "patchSha256": "5d03cdf1315c22705aa63d253444a4ee75debca972ff96c02963190baa8a5564"
+    }
+  ]
+}

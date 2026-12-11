@@ -15,10 +15,11 @@ async function fixture(t: any) {
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());
   await ctx.plugin(LlmRuntime);
+  await ctx.plugin((await load('@deepseek-ai/dsh-session-data')).SessionDataService);
   await ctx.plugin((await load('@deepseek-ai/dsh-session-projection')).default);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
-  await ctx.plugin(await load('@deepseek-ai/dsh-tool-executor-native'));
+  await ctx.plugin(await load('@deepseek-ai/dsh-tool-registry-native'));
   const execute = async (input: any) => {
     const { signal, callId: id, ...call } = input;
     const batch = await ctx.tools.execute({ calls: [{ type: 'tool-call', id, ...call }], signal });
@@ -93,22 +94,24 @@ test('step presentation keeps business tools discoverable without declaring thei
 
 test('step admission excludes conditional business tools from discovery and nested dispatch', async t => {
   const { ctx } = await fixture(t);
-  let enabled = false;
-  ctx.tools.register(defineTool({
+  const { ToolStep } = await load('@deepseek-ai/dsh-tools/pipeline');
+  const entry = defineTool({
     name: 'conditional_fixture', description: 'Available only in an admitted step.', parameters: {},
     output: { schema: { type: 'json' }, render: () => [] }, execute: async () => ({ accepted: true }),
-  }), { when: () => enabled });
+  });
   const agent = {} as any;
   for (const allowed of [false, true]) {
-    enabled = allowed;
     const signal = new AbortController().signal;
-    const toolSet = await ctx.tools.resolve({ agent, modelSelection: { provider: 'fixture', model: 'fixture' }, signal });
+    if (allowed) ctx.tools.register(entry);
+    const toolStep = ToolStep.capture(ctx.tools, agent);
+    // Late arrivals are callable from the next step only.
+    const late = allowed ? undefined : ctx.tools.register(entry);
     try {
-      const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolSet });
+      const assembly = await ctx.systemPrompt.assemble({ scope: agent, toolStep });
       assert.ok(!assembly.tools.some((tool: any) => tool.name === 'conditional_fixture'));
-      const batch = await ctx.tools.execute({ calls: [{ type: 'tool-call', id: ToolCallId('conditional-' + allowed), name: 'invoke_tool', arguments: { name: 'conditional_fixture', arguments: {} } }], agent, toolSet, signal });
+      const batch = await ctx.tools.execute({ calls: [{ type: 'tool-call', id: ToolCallId('conditional-' + allowed), name: 'invoke_tool', arguments: { name: 'conditional_fixture', arguments: {} } }], agent, toolStep, signal });
       assert.equal(batch.results[0].result.isError, !allowed);
-    } finally { toolSet.dispose(); }
+    } finally { await late?.(); }
   }
 });
 

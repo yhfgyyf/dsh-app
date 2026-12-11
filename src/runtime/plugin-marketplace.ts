@@ -1,7 +1,7 @@
 import type { MarketplaceErrorCode, MarketplaceItem, MarketplaceResult, MarketplaceRpcResult } from '../shared/plugin-marketplace.ts';
 
 export const name = 'dsh-desktop-plugin-marketplace';
-export const inject = ['connection'];
+export const inject = ['webServer', 'connection'];
 const REGISTRY = 'https://registry.npmjs.org';
 const DOWNLOADS_API = 'https://api.npmjs.org/downloads/point/last-month/';
 const PAGE_SIZE = 12;

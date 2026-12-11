@@ -7,7 +7,7 @@ import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const name = 'dsh-desktop-plugin-security';
-export const inject = ['connection', 'llm', 'agentDefaultModel', 'profileContext'];
+export const inject = ['webServer', 'connection', 'llm', 'agentDefaultModel', 'profileContext'];
 type RpcResult = { ok: true; value: PluginSecurityReport | { spec: string; sha256: string; installSpec: string } } | { ok: false; error: { code: string; message: string; details: object } };
 interface RuntimeContext {
   connection: { rpc: { handle(channel: string, handler: (endpoint: string, payload: unknown, signal: AbortSignal) => Promise<RpcResult>): () => void | Promise<void> } };

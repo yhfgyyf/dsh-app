@@ -10,7 +10,7 @@ import { apply, inject } from '../src/runtime/plugin-marketplace.ts';
 
 const runtimeRequire = createRequire(new URL('../.runtime/package.json', import.meta.url));
 const { Context } = await import(pathToFileURL(runtimeRequire.resolve('@deepseek-ai/cordis')).href);
-const { HostConnectionService } = await import(pathToFileURL(runtimeRequire.resolve('@deepseek-ai/dsh-client-connection')).href);
+const { HostConnectionService, ConnectionAuthentication } = await import(pathToFileURL(runtimeRequire.resolve('@deepseek-ai/dsh-client-connection')).href);
 const clientSource = await readFile(join(dirname(runtimeRequire.resolve('@deepseek-ai/dsh-client-connection/package.json')), 'lib/client.browser.js'), 'utf8');
 
 test('marketplace uses the installed current client and host RPC contracts, authentication and cancellation', { timeout: 10000 }, async t => {
@@ -21,18 +21,21 @@ test('marketplace uses the installed current client and host RPC contracts, auth
     routes.push(route);
     return () => { routes.splice(routes.indexOf(route), 1); };
   } });
-  const host = ctx.plugin((owner: any) => { new HostConnectionService(owner, [], {
-    isAuthenticated: (request: any) => request.headers.cookie === 'market-test=allowed',
-    authenticateApi: () => undefined,
-  }); });
-  await host.await();
+  await ctx.plugin(ConnectionAuthentication);
+  const host = await ctx.plugin({ inject: ['connection.authentication', 'webServer'], apply(owner: any) {
+    const connection = new HostConnectionService(owner, []);
+    owner['connection.authentication'].register({ authenticate: (request: any) =>
+      request.headers.cookie === 'market-test=allowed' ? connection.browserPeer : undefined });
+  } });
   const marketplace = ctx.plugin({ name: 'test-marketplace', inject, apply });
   await marketplace.await();
   assert.deepEqual(routes.map(route => route.path), ['/desktop-marketplace']);
   const server = createServer((request, response) => {
     const route = routes.find(route => request.url?.startsWith(route.path + '/'));
     if (!route) { response.writeHead(404).end(); return; }
-    void route.handler(request, response).catch((error: Error) => { response.writeHead(500).end(error.message); });
+    const admission = ctx.connection.admit({ headers: request.headers, url: request.url, socket: request.socket });
+    if ('rejection' in admission) { response.writeHead(admission.rejection).end(); return; }
+    void route.handler(request, response, admission.peer).catch((error: Error) => { response.writeHead(500).end(error.message); });
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();

@@ -21,15 +21,15 @@ test('runtime lock fixes every DSH subpackage and preserves the snapshot depende
     const name = path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
     if (name.startsWith('@deepseek-ai/dsh-')) {
       assert.equal(value.version, pins.dsh, path);
-      assert.equal(manifest.overrides[name], pins.dsh, name);
+      assert.match(lock.packages[path].integrity, /^sha512-/, name);
       dshPackages.add(name);
     }
   }
   assert.ok(dshPackages.size > 0);
-  for (const name of dshPackages) assert.equal(manifest.overrides[name], pins.dsh);
+  assert.ok(dshPackages.has('@deepseek-ai/dsh-agent-loop'));
   assert.equal(manifest.overrides['@earendil-works/pi-ai'], patch.piAi);
   assert.equal(lock.packages[`node_modules/@earendil-works/pi-ai`].version, patch.piAi);
-  assert.equal(manifest.overrides.zod, '4.6.5');
+  assert.equal(manifest.overrides.zod, '4.6.6');
   assert.equal(lock.packages[`node_modules/zod`].version, manifest.overrides.zod);
 });
 

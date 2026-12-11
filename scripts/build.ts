@@ -90,11 +90,28 @@ for (const name of ['index.ts', 'index-injections.ts', 'directory-picker.ts', 'c
 // Reuse the official preset declarations without mounting the Web App surface.
 const desktopPatchPath = resolve(root, 'dist/runtime/desktop.patch.yml');
 let desktopPatch = await readFile(desktopPatchPath, 'utf8');
-for (const preset of ['standard', 'ptc', 'minimal', 'cordis']) desktopPatch += '\n' + await readFile(resolve(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets', `${preset}.patch.yml`), 'utf8');
+for (const preset of ['standard', 'chat', 'ptc', 'minimal', 'cordis']) desktopPatch += '\n' + await readFile(resolve(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets', `${preset}.patch.yml`), 'utf8');
 await writeFile(desktopPatchPath, desktopPatch);
+// Evaluate desktop overrides with the package's own React and components.
+async function componentAdapter(entry: string) {
+  const result = await build({ configFile: false, root, build: {
+    write: false, target: 'chrome148',
+    lib: { entry: resolve(root, 'src/renderer', entry), formats: ['cjs'] },
+    rolldownOptions: { external: ['react', 'react/jsx-runtime', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-primitives'] },
+  } });
+  const output = Array.isArray(result) ? result[0] : result;
+  const chunk = 'output' in output && output.output.find(file => file.type === 'chunk' && file.isEntry);
+  if (!chunk || chunk.type !== 'chunk') throw new Error('Missing desktop component adapter: ' + entry);
+  return `(require => { const module = {exports:{}}; const exports = module.exports; ${chunk.code}\nreturn module.exports; })`;
+}
+const slotAdapter = await componentAdapter('univer-slot-core.ts');
+const markdownAdapter = await componentAdapter('artifact-markdown.tsx');
 await build({ configFile: false, plugins: [{
   name: 'desktop-browser-loader',
   transform(code, id) {
+    if (id.endsWith('/renderer/entry.tsx')) return code
+      .replace('rendererAdapter(slots, __DSH_SLOT_ADAPTER__', () => 'rendererAdapter(slots, ' + slotAdapter)
+      .replace('rendererAdapter(primitives, __DSH_MARKDOWN_ADAPTER__', () => 'rendererAdapter(primitives, ' + markdownAdapter);
     if (!id.replaceAll('\\', '/').endsWith('/@deepseek-ai/cordis-plugin-loader/lib/index.js')) return;
     // The shared Loader publishes a Node default. Desktop renderer supplies its
     // own module system, so omit the host initializers and Windows drive-path handling.

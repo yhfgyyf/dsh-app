@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify, parseArgs } from 'node:util';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -40,6 +41,7 @@ if (!values.submit) {
   await run('/usr/sbin/spctl', ['--assess', '--type', 'execute', '--verbose=2', app]);
   const archive = join(output, basename(artifact.archive));
   await run('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);
+  await run('/usr/bin/python3', [fileURLToPath(new URL('./filter-mac-archive.py', import.meta.url)), archive]);
   const verification = join(output, 'verification');
   await run('/usr/bin/ditto', ['-x', '-k', archive, verification]);
   const extracted = join(verification, 'DSH Desktop.app');

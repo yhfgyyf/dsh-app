@@ -50,9 +50,15 @@ export function assertBootGraph(value: unknown): asserts value is BootGraph {
   const graph = value as BootGraph;
   if (typeof graph.rev !== 'string' || !Array.isArray(graph.entries) || !Array.isArray(graph.batches)) return fail();
   const ids = new Set<string>();
+  const scriptIsolated = new Set<string>();
   for (const entry of graph.entries) {
     if (!entry || typeof entry.id !== 'string' || typeof entry.url !== 'string' || typeof entry.rev !== 'string' || ids.has(entry.id)) return fail();
     ids.add(entry.id);
+    if (entry.isolation != null && !['script', 'style', 'scriptandstyle'].some(mode => mode === entry.isolation)) return fail();
+    if (entry.isolation === 'script' || entry.isolation === 'scriptandstyle') {
+      if (entry.immediately) return fail();
+      scriptIsolated.add(entry.id);
+    }
     for (const key of ['inject', 'external'] as const) {
       if (entry[key] !== undefined && (!Array.isArray(entry[key]) || !entry[key]!.every((item) => typeof item === 'string'))) return fail();
     }
@@ -65,11 +71,11 @@ export function assertBootGraph(value: unknown): asserts value is BootGraph {
     if (!Array.isArray(batch.entries) || batch.entries.length === 0) return fail();
     urls.add(batch.url);
     for (const id of batch.entries) {
-      if (typeof id !== 'string' || !ids.has(id) || assigned.has(id)) return fail();
+      if (typeof id !== 'string' || !ids.has(id) || scriptIsolated.has(id) || assigned.has(id)) return fail();
       assigned.add(id);
     }
   }
-  if (assigned.size !== ids.size) return fail();
+  if (assigned.size + scriptIsolated.size !== ids.size) return fail();
 }
 
 /** Add one application plugin without changing the server's modules, batches, or revisions. */
@@ -85,7 +91,7 @@ export function withDesktopPlugin(value: unknown, revision: string): BootGraph {
   if (value.batches.some((batch) => batch.url === url)) throw new Error('桌面插件资源地址冲突。');
   const result: BootGraph = {
     ...value,
-    entries: [...value.entries, { id: DESKTOP_PLUGIN_ID, url, rev: revision, inject: required, external: ['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-store'] }],
+    entries: [...value.entries, { id: DESKTOP_PLUGIN_ID, url, rev: revision, inject: required, external: ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-store'] }],
     batches: [...value.batches, { url, rev: revision, phase: 'application', entries: [DESKTOP_PLUGIN_ID] }],
   };
   assertBootGraph(result);

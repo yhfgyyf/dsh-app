@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, readlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -11,6 +11,10 @@ export async function runtimeManifest(root: string) {
       else if (entry.isFile()) {
         const bytes = await readFile(join(root, path));
         files.push({ path, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
+      } else if (entry.isSymbolicLink() && /^dependencies\/python\/bin\/python(?:3)?$/.test(path)) {
+        const target = await readlink(join(root, path));
+        if (target !== 'python3.12') throw new Error('Unexpected Python link target: ' + target);
+        files.push({ path, bytes: 0, sha256: createHash('sha256').update('symlink:' + target).digest('hex') });
       } else throw new Error(`Unexpected runtime entry: ${path}`);
     }
   }

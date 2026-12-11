@@ -1,5 +1,5 @@
 const reads = new Set([
-  'session/list', 'session/search', 'session/page', 'session/modelCatalog', 'session/attachment',
+  'session/list', 'session/search', 'session/page', 'session/modelCatalog', 'models/catalog', 'session/attachment',
   'session/canOpenWorkspacePath', 'subagents/list', 'agentPresets/list', 'agentPresets/read',
   'llm/listProviders', 'permissionPresets/catalog', 'skills/list', 'messageFeedback/list',
   'pluginInventory/list', 'schedule/catalog', 'schedule/history',

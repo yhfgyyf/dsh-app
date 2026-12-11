@@ -45,9 +45,11 @@ test('the registered model tool reports the actual payload and its executable ex
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());
   await ctx.plugin(LlmRuntime);
+  await ctx.plugin((await load('@deepseek-ai/dsh-session-data')).SessionDataService);
+  await ctx.plugin((await load('@deepseek-ai/dsh-session-projection')).default);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
-  await ctx.plugin(await load('@deepseek-ai/dsh-tool-executor-native'));
+  await ctx.plugin(await load('@deepseek-ai/dsh-tool-registry-native'));
   const execute = async (input: any) => {
     const { signal, callId: id, ...call } = input;
     const batch = await ctx.tools.execute({ calls: [{ type: 'tool-call', id, ...call }], signal });
