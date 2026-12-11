@@ -45,7 +45,7 @@ test('profile management persists enablement, honors existing user config and re
       const profileContext = { overlayPaths: [legacyPatch],
         name: 'desktop', dir: profileDir, patchPath: profile.patchPath, installAnchor,
         startedBundles: profile.layers.map((layer: { packageName: string }) => layer.packageName),
-        cwd: home, home, 
+        cwd: home, home,
         telemetryDisabledEnv: '1',
       };
       const resolution = await createRuntimeResolution({ installAnchor, profile });

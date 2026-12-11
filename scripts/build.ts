@@ -1,4 +1,5 @@
 import { build } from 'vite';
+import { createHash } from 'node:crypto';
 import { builtinModules, stripTypeScriptTypes } from 'node:module';
 import { copyFile, mkdir, cp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -7,6 +8,9 @@ import { verifyComputerDriverBuild } from './build-computer-driver.ts';
 import { buildCollabPlugin } from './build-collab-plugin.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const kylinBuild = process.argv.includes('--kylin-abi1');
+const nodeTarget = kylinBuild ? 'node20' : 'node24';
+const chromiumTarget = kylinBuild ? 'chrome126' : 'chrome148';
 if (process.platform === 'darwin') await verifyComputerDriverBuild(resolve(root, '.runtime/computer-use'));
 const nativeExternals = ['electron', ...builtinModules, ...builtinModules.map((name) => `node:${name}`)];
 const auditInstaller = await import(new URL('install-audit-compat.mjs', import.meta.url).href);
@@ -23,12 +27,12 @@ const workspaceInstaller = await import(new URL('install-workspace-dependencies.
 await workspaceInstaller.applyWorkspaceDependencies();
 
 for (const entry of ['main', 'preload', 'updater', 'whale-preload', 'computer-preview-preload', 'content-find-preload']) {
-  await build({ configFile: false, root, build: { outDir: resolve(root, 'dist', entry), target: 'node24', lib: { entry: resolve(root, 'src', entry, 'index.ts'), formats: ['cjs'], fileName: () => 'index.cjs' }, rolldownOptions: { external: nativeExternals } } });
+  await build({ configFile: false, root, build: { outDir: resolve(root, 'dist', entry), target: nodeTarget, lib: { entry: resolve(root, 'src', entry, 'index.ts'), formats: ['cjs'], fileName: () => 'index.cjs' }, rolldownOptions: { external: nativeExternals } } });
 }
 
 // Office parsers run in an opaque sandboxed frame, with no DSH preload or network.
 const frameBuild = await build({ configFile: false, root, define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: {
-  write: false, target: 'chrome148', minify: true,
+  write: false, target: chromiumTarget, minify: true,
   lib: { entry: resolve(root, 'src/renderer/office-frame/index.ts'), name: 'DSHOfficePreview', formats: ['iife'] },
   rolldownOptions: { output: { codeSplitting: false } },
 } });
@@ -43,7 +47,7 @@ const pluginBuild = await build({
   define: { __DSH_OFFICE_FRAME_SCRIPT__: JSON.stringify(frameScript.code) },
   build: {
     outDir: resolve(root, 'dist/renderer'),
-    target: 'chrome148',
+    target: chromiumTarget,
     emptyOutDir: true,
     lib: { entry: resolve(root, 'src/renderer/plugin.tsx'), formats: ['cjs'], fileName: () => 'plugin.js' },
     rolldownOptions: {
@@ -80,9 +84,9 @@ await build({
   configFile: false,
   root: resolve(root, 'src/renderer/setup'),
   base: './',
-  build: { outDir: resolve(root, 'dist/renderer/setup'), target: 'chrome148', emptyOutDir: true },
+  build: { outDir: resolve(root, 'dist/renderer/setup'), target: chromiumTarget, emptyOutDir: true },
 });
-await build({ configFile: false, root: resolve(root, 'src/renderer/computer-preview'), base: './', build: { outDir: resolve(root, 'dist/renderer/computer-preview'), target: 'chrome148', emptyOutDir: true } });
+await build({ configFile: false, root: resolve(root, 'src/renderer/computer-preview'), base: './', build: { outDir: resolve(root, 'dist/renderer/computer-preview'), target: chromiumTarget, emptyOutDir: true } });
 await build({ configFile: false, root: resolve(root, 'src/renderer/content-find'), base: './', build: { outDir: resolve(root, 'dist/renderer/content-find'), target: 'chrome126', emptyOutDir: true } });
 
 await mkdir(resolve(root, 'dist/runtime'), { recursive: true });
@@ -95,7 +99,7 @@ await writeFile(desktopPatchPath, desktopPatch);
 // Evaluate desktop overrides with the package's own React and components.
 async function componentAdapter(entry: string) {
   const result = await build({ configFile: false, root, build: {
-    write: false, target: 'chrome148',
+    write: false, target: chromiumTarget,
     lib: { entry: resolve(root, 'src/renderer', entry), formats: ['cjs'] },
     rolldownOptions: { external: ['react', 'react/jsx-runtime', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-client-ui-primitives'] },
   } });
@@ -121,7 +125,7 @@ await build({ configFile: false, plugins: [{
     if (!code.includes(env) || !code.includes(internal) || !code.includes(windowsPath)) throw new Error('Pinned Loader browser adapter contract changed.');
     return code.replace(env, 'envData = { startTime: Date.now() };').replace(internal, 'internal = undefined;').replace(windowsPath, '');
   },
-}], root: resolve(root, 'src/renderer'), base: '/__dsh_desktop__/app/', build: { outDir: resolve(root, 'dist/renderer/app'), target: 'chrome148', emptyOutDir: true } });
+}], root: resolve(root, 'src/renderer'), base: '/__dsh_desktop__/app/', build: { outDir: resolve(root, 'dist/renderer/app'), target: chromiumTarget, emptyOutDir: true } });
 
 await cp(resolve(root, 'src/runtime/remote'), resolve(root, 'dist/runtime/remote'), { recursive: true });
 await cp(resolve(root, 'dist/runtime'), resolve(root, '.runtime/app'), { recursive: true });
@@ -145,3 +149,11 @@ const runtimeManifest = JSON.parse(await readFile(runtimeManifestPath, 'utf8'));
 runtimeManifest.dependencies['dsh-desktop-surface'] = 'file:./app';
 await writeFile(runtimeManifestPath, JSON.stringify(runtimeManifest, null, 2));
 await buildCollabPlugin(root);
+
+if (kylinBuild) {
+  const buildScript = await readFile(fileURLToPath(import.meta.url));
+  await writeFile(resolve(root, 'kylin-build-targets.json'), JSON.stringify({
+    targets: [nodeTarget, chromiumTarget],
+    buildScriptAfterSha256: createHash('sha256').update(buildScript).digest('hex'),
+  }, null, 2));
+}

@@ -1,10 +1,12 @@
 """Package an already-built desktop against the verified LoongArch old-ABI runtime."""
 from pathlib import Path
+import tarfile
 import argparse, datetime, hashlib, json, math, os, re, shutil, stat, struct, subprocess, sys
 
 parser = argparse.ArgumentParser(description=__doc__)
 for name in ['base', 'source', 'source-commit', 'work', 'output']:
     parser.add_argument('--' + name, required=True)
+parser.add_argument('--office-wasm', help='Official libreoffice-kit-wasm 0.2.4 npm tarball for the portable LoongArch Office engine')
 parser.add_argument('--runtime-source', help='Fresh tested runtime whose JS dependency graph replaces the previous core')
 parser.add_argument('--node-distribution', help='Relocatable Node SDK installed from the validated old-world build')
 parser.add_argument('--node-sha256', help='SHA-256 of the Node executable tested on the old system image')
@@ -92,6 +94,12 @@ if args.runtime_source:
         assert sha(new_packages[speech] / 'lib' / name) == expected, 'Rebase the offline LoongArch speech port'
     if core == '0.3.0-alpha.1':
         wasm = '@deepseek-ai/libreoffice-kit-wasm'
+        wasm_archive = Path(args.office_wasm or '').resolve()
+        assert wasm_archive.is_file() and sha(wasm_archive) == 'ca6f0dc6189c2f8a9bf6cc489a04a4ee547b7b747fa0739d2d651e843137301a', 'Expected the verified libreoffice-kit-wasm 0.2.4 archive'
+        with tarfile.open(wasm_archive) as bundle:
+            assert all(m.name.startswith('package/') and '..' not in Path(m.name).parts and (m.isdir() or m.isfile()) for m in bundle)
+            bundle.extractall(work / 'office-wasm', filter='data')
+        new_packages[wasm] = work / 'office-wasm/package'
         assert wasm in new_packages and read(new_packages[wasm] / 'package.json')['version'] == '0.2.4', 'Supply the portable 0.2.4 Office engine for LoongArch'
         # Remove superseded Harness JS packages only when the new graph no longer ships them.
         for name, directory in old_packages.items():

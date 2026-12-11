@@ -60,4 +60,3 @@ export function createDesktopModuleFacade(adapters: Record<string, AdaptExports>
     set load(next: (registration: ClientRegistration) => void) { sink = next; },
   };
 }
-
