@@ -8,6 +8,23 @@ New-Item -ItemType Directory -Path $config -Force | Out-Null
 $sentinel = Join-Path $config 'keep-on-uninstall.txt'
 Set-Content -Path $sentinel -Value 'DSH user data must survive uninstall'
 $installLog = Join-Path $data 'install.log'
+$exe = Join-Path $install 'DSH Desktop.exe'
+$node = Join-Path $install 'resources/runtime/bin/node.exe'
+
+# Exercise direct Setup without letting Restart Manager close the test processes.
+function Invoke-DirectSetup([string]$log) {
+  $setup = Start-Process -FilePath $artifact.installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCLOSEAPPLICATIONS', ('/DIR="' + $install + '"'), ('/LOG="' + $log + '"')) -Wait -PassThru
+  return $setup.ExitCode
+}
+
+New-Item -ItemType Directory -Path (Split-Path $node) -Force | Out-Null
+Set-Content -LiteralPath $node -Value 'different runtime'
+$lock = [IO.File]::Open($node, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+try {
+  $blocked = Invoke-DirectSetup (Join-Path $data 'locked-different.log')
+} finally { $lock.Dispose() }
+if ($blocked -ne 7 -or (Test-Path $exe)) { throw "Locked different Node should stop before extraction (exit $blocked)" }
+# The regular install must replace the different file once the handle is released.
 $setup = Start-Process -FilePath $artifact.installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $install + '"'), ('/LOG="' + $installLog + '"')) -Wait -PassThru
 if ($setup.ExitCode -ne 0) {
   if (Test-Path $installLog) {
@@ -16,9 +33,17 @@ if ($setup.ExitCode -ne 0) {
   }
   throw "Installer failed: $($setup.ExitCode)"
 }
-$exe = Join-Path $install 'DSH Desktop.exe'
-$node = Join-Path $install 'resources/runtime/bin/node.exe'
 if (!(Test-Path $exe) -or !(Test-Path $node)) { throw 'Installed binaries are missing' }
+$retryLog = Join-Path $data 'locked-identical.log'
+$linger = Start-Process -FilePath $node -ArgumentList @('-e', 'setInterval(()=>{},1000)') -WindowStyle Hidden -PassThru
+try {
+  $retry = Invoke-DirectSetup $retryLog
+  if ($retry -ne 0 -or $linger.HasExited -or !(Select-String -LiteralPath $retryLog -SimpleMatch 'Reusing verified node.exe' -Quiet)) {
+    throw "Direct reinstall did not preserve the running identical Node (exit $retry)"
+  }
+} finally {
+  if (!$linger.HasExited) { $linger.Kill(); $linger.WaitForExit() }
+}
 $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/DSH Desktop/DSH Desktop.lnk'
 $shortcutItem = (New-Object -ComObject Shell.Application).NameSpace((Split-Path $shortcut)).ParseName((Split-Path $shortcut -Leaf))
 if (!$shortcutItem -or $shortcutItem.ExtendedProperty('System.AppUserModel.ID') -ne 'io.dsh.desktop') { throw 'Installed shortcut lacks the task notification / overlay identity' }
@@ -81,5 +106,6 @@ if ($uninstall.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Silent uninstall fa
 if (!(Test-Path $sentinel)) { throw 'Uninstall removed user data' }
 $report = @{ status = 'pass'; update = $updateReport; checks = @('silent per-user installation into a path with spaces', 'installed app.asar and complete runtime match package', 'installed external content-find window and preload match production build', 'installed runtime excludes dsh-p2p-collab and contains an anonymous local-plugins manifest', 'installed core version matches the pinned DSH version', 'restart icon completes an external update and retains a complete previous-app backup', 'updated app.asar and complete runtime match package', 'bundled Node runs without system Node', 'updated application automatically creates a native window and owned core', 'installed app initializes an anonymous local-plugins manifest in its active profile', 'closing the window preserves the app and protected Host transport', 'reopening restores the same application window', 'explicit Quit through the real application menu releases its core', 'silent uninstall preserves user data') }
 $report.checks += 'installed Start Menu shortcut carries io.dsh.desktop notification / overlay identity'
+$report.checks += 'direct setup stops before extraction on locked different Node, replaces it after release and reuses locked identical Node'
 $report | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $root '.test-data/windows-installer-report.json')
 $report | ConvertTo-Json -Depth 4 | Write-Output

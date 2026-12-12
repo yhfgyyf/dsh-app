@@ -7,6 +7,10 @@
 #ifndef OutputDir
   #error OutputDir must be provided
 #endif
+#ifndef NodeSHA256
+  #error NodeSHA256 must be provided
+#endif
+#define NodePath "resources\runtime\bin\node.exe"
 
 [Setup]
 AppId=io.dsh.desktop
@@ -39,7 +43,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\{#NodePath}"; DestDir: "{app}\resources\runtime\bin"; Flags: ignoreversion; Check: InstallNode
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\{#NodePath}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\DSH Desktop"; Filename: "{app}\DSH Desktop.exe"; AppUserModelID: "io.dsh.desktop"
@@ -47,3 +52,37 @@ Name: "{autodesktop}\DSH Desktop"; Filename: "{app}\DSH Desktop.exe"; AppUserMod
 
 [Run]
 Filename: "{app}\DSH Desktop.exe"; Description: "{cm:LaunchProgram,DSH Desktop}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function InstallNode: Boolean;
+var
+  Path: String;
+begin
+  Path := ExpandConstant('{app}\{#NodePath}');
+  Result := True;
+  if FileExists(Path) then
+    Result := CompareText(GetSHA256OfFile(Path), '{#NodeSHA256}') <> 0;
+  if not Result then
+    Log('Reusing verified node.exe: ' + Path);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Path: String;
+  Probe: TFileStream;
+begin
+  Result := '';
+  Path := ExpandConstant('{app}\{#NodePath}');
+  if not FileExists(Path) then Exit;
+  try
+    if not InstallNode then Exit;
+    { Open the existing file for read/write without truncating it. }
+    Probe := TFileStream.Create(Path, $0042);  { fmOpenReadWrite or fmShareDenyNone }
+    Probe.Free;
+  except
+    Log('Node preflight failed: ' + GetExceptionMessage);
+    Result := 'Cannot update ' + Path + #13#10 +
+      'Save your work and quit DSH Desktop from the tray. Close programs using this copy of Node.js, ' +
+      'check your installation folder permissions, then retry.';
+  end;
+end;

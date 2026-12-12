@@ -26,9 +26,11 @@ assert.match(execFileSync(join(runtime, 'bin/node.exe'), ['--version'], { encodi
 const [app] = await packager({ extraResource: [runtime], dir: staging, name: 'DSH Desktop', executableName: 'DSH Desktop', appVersion: pkg.version, buildVersion: pkg.version, platform: 'win32', arch: 'x64', electronVersion: pkg.devDependencies.electron, out: output, asar: true, prune: false, icon: join(root, 'assets/icon.ico'), appCopyright: 'Independent desktop client for DeepSeek Harness', win32metadata: { CompanyName: 'yhfgyyf', FileDescription: 'DSH Desktop', ProductName: 'DSH Desktop' } });
 const packagedRuntime = await runtimeManifest(join(app, 'resources/runtime'));
 assert.deepEqual(packagedRuntime, await runtimeManifest(runtime), 'Packaged runtime differs from the verified packaging copy');
+const nodeHash = packagedRuntime.files.find(file => file.path === 'bin/node.exe')?.sha256;
+assert.ok(nodeHash && /^[0-9a-f]{64}$/.test(nodeHash), 'Missing packaged Node checksum');
 const iscc = process.env.ISCC_PATH ?? join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Inno Setup 7', 'ISCC.exe');
 await new Promise<void>((resolve, reject) => {
-  const child = spawn(iscc, [`/DAppVersion=${pkg.version}`, `/DSourceDir=${app}`, `/DOutputDir=${output}`, join(root, 'installer/windows.iss')], { stdio: 'inherit', windowsHide: true });
+  const child = spawn(iscc, [`/DAppVersion=${pkg.version}`, `/DSourceDir=${app}`, `/DOutputDir=${output}`, `/DNodeSHA256=${nodeHash}`, join(root, 'installer/windows.iss')], { stdio: 'inherit', windowsHide: true });
   child.on('error', reject);
   child.on('exit', code => code === 0 ? resolve() : reject(new Error(`Inno Setup exited with ${code}`)));
 });
