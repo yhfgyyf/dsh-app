@@ -8,9 +8,19 @@ An independent DeepSeek Harness desktop application for **macOS Apple Silicon**,
 
 The app bundles Node.js and the DSH core, with its own Electron main process, React entry point, and Cordis composition. There is no need to start DSH Web beforehand. Sessions, models, tools, approvals, and attachments use DSH's core services and functional components.
 
-## Kylin 0.1.59 and Windows 0.1.58 previews
+## Kylin 0.1.61 preview for LoongArch64
 
-- **Kylin V10 SP1 2403 on LoongArch64 ABI1** uses 0.1.59. This fixes a blank final reply after tool calls, even when copying the reply worked. Reopen the original conversation after upgrading to see the saved answer. The packaged UI passed table-rendering and plain-text fallback checks in Chromium 126. Verification on a physical Kylin desktop is pending. [Kylin installer and SHA-256](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.59)
+[Download the Kylin V10 SP1 2403 ABI1 installer and SHA-256 checksum](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.61) · [Windows x64 0.1.58 preview](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.58)
+
+- This preview bundles [DeepSeek Harness 0.3.0-alpha.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-alpha.1) and Node.js 24.22.3. The smaller package drops duplicate assets and debugging files while retaining offline speech recognition and document tools.
+- Plugin pages show the summary, version, settings and component status without loading the full README. No separate patch is required.
+- Install optional plugins separately. [Side 0.1.10](https://github.com/yhfgyyf/dsh-side-chat/releases/tag/v0.1.10) supports the new core. [Orchestrator 0.2.6](https://github.com/yhfgyyf/dsh-orchestrator/releases/tag/v0.2.6) lets you choose a model and reasoning effort for each role.
+
+The bundled Node.js and DSH Host ran under QEMU with ABI1 libraries. The packaged plugin pages were tested in Chromium 126 on macOS. Testing on a physical Kylin desktop is pending.
+
+## Earlier previews · Kylin 0.1.59 and Windows 0.1.58
+
+- **Kylin V10 SP1 2403 on LoongArch64 ABI1** had a display issue that 0.1.59 fixed. Final replies could appear blank after tool calls even when copying the reply worked. Reopen the original conversation after upgrading to see the saved answer. The packaged UI passed table-rendering and plain-text fallback checks in Chromium 126. Verification on a physical Kylin desktop is pending. [Kylin installer and SHA-256](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.59)
 - **Windows x64** uses 0.1.58. The installed app passed native settings tests. The full 0.1.58 regression run recorded 368 passes, 37 failures and 8 skips. [Windows installer and SHA-256](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.58)
 
 Both installers bundle DeepSeek Harness 0.2.3-alpha.2 and Node.js 24.22.3. Settings menus and switches work again. Official-model Session Log uploads default to off in new profiles, and explicit saved preferences take precedence. [Upstream release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.2)
@@ -141,7 +151,7 @@ Download the package for your platform from [GitHub Releases](https://github.com
 | --- | --- | --- |
 | macOS 13+ Apple Silicon | `DSH-Desktop-*-macOS-arm64.zip` | Extract the ZIP and move `DSH Desktop.app` to your Applications folder |
 | Windows 10/11 x64 | `DSH-Desktop-*-Windows-x64-Setup.exe` | Run the installer; it installs for the current user by default, without administrator privileges |
-| Kylin V10 SP1 2403 / LoongArch64 old ABI | `DSH-Desktop-0.1.59-Kylin-V10-loongarch64.deb` | Install manually using the Kylin installation guide from the release, including its KYSEC steps when applicable |
+| Kylin V10 SP1 2403 / LoongArch64 old ABI | `DSH-Desktop-0.1.61-Kylin-V10-loongarch64.deb` | Follow the [Kylin installation steps](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.61) |
 
 Open the app, configure your provider and API key in **Settings → Models**, select a workspace, and create a session. Existing DSH users can reuse their configuration in `~/.dsh`, or `%USERPROFILE%\.dsh` on Windows. Node.js and DSH are included in the package and do not require a separate installation.
 
@@ -169,7 +179,7 @@ Update downloads use the system proxy. Failed installations can be retried using
 - Select text in chat or the right sidebar and right-click to copy it. Editable fields also offer cut, paste, undo, and select all.
 - Open locally uses the system's default application for the current sidebar file. Its menu offers another application, reveal in folder, and file or folder pickers. Without a current file, it opens a file picker; opening the workspace folder remains a separate menu item.
 
-Desktop `0.1.59` bundles DSH `0.2.3-alpha.2`, Auto Router `0.2.4`, Audit `0.6.1`, and Progressive Tools `0.3.2`. TUI `0.2.0` is used for compatibility testing across the three interfaces and is installed separately into DSH's TUI profile. Exact Git commits are pinned in the [dependency manifest](runtime/dependencies.json).
+Desktop `0.1.61` bundles DSH `0.3.0-alpha.1`, Auto Router `0.2.4`, Audit `0.6.1`, and Progressive Tools `0.3.2`. TUI `0.2.0` is used for compatibility testing across the three interfaces and is installed separately into DSH's TUI profile. Exact Git commits are pinned in the [dependency manifest](runtime/dependencies.json).
 
 Some features depend on your model or external tools. MP4 attachments require a provider that supports `video_url`. Audit's Codex and Claude Code backends require their respective CLIs; a DSH model backend can also be configured. The installer does not include model accounts, API keys, or these external CLIs.
 
@@ -209,7 +219,7 @@ Screenshots require an image-capable model, such as `deepseek-v4-flash-vision-ex
 
 ## Build from source
 
-The current `main` source is Desktop `0.1.59` with DSH `0.2.3-alpha.2`. The standard commands below build the macOS/Windows app. Kylin requires a separate old-ABI environment; see the [Kylin speech overlay](patches/loongarch-speech/README.md) for its offline speech build and pinned sources, and use the release installation guide for the `.deb`.
+The current `main` source is Desktop `0.1.61` with DSH `0.3.0-alpha.1`. The standard commands below build the macOS/Windows app. Kylin requires a separate old-ABI environment; see the [Kylin speech overlay](patches/loongarch-speech/README.md) for its offline speech build and pinned sources, and use the release installation guide for the `.deb`.
 
 Install Git, Node.js **24.22.3**, and npm, then run:
 
