@@ -15,6 +15,11 @@ const installedRuntimeNodeModules = process.env.DSH_OVERLAY_TEST_RUNTIME ?? join
 const source = await readFile(join(installedRuntimeNodeModules, relativeClient), 'utf8');
 const { version } = JSON.parse(await readFile(join(installedRuntimeNodeModules, packageName, 'package.json'), 'utf8'));
 
+test('plugin details keep configuration sections without mounting the README viewer', () => {
+  assert.ok(source.includes('sections: bundleSections(openPkg)'));
+  assert.ok(!source.includes('jsx)(BundleDetailSection,'));
+});
+
 test('Settings marketplace and sidebar share the official controller with only one install dialog owner', async () => {
   const element = (type: any, props: any) => ({ type, props });
   const dependencies: Record<string, unknown> = {

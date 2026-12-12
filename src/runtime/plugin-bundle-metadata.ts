@@ -14,7 +14,9 @@ interface Bundle {
   error?: unknown;
 }
 interface RuntimeContext {
-  pluginManager: { listBundles(): Promise<Bundle[]> };
+  pluginManager: {
+    listBundles(options?: { names?: readonly string[] }): Promise<Bundle[]>;
+  };
   pluginPackages: {
     packageOf(name: string, parentURL: string): { manifestPath: string } | undefined;
     metaOf(name: string, parentURL: string): unknown;
@@ -30,8 +32,8 @@ export function apply(ctx: RuntimeContext) {
   ctx.effect(() => {
     const descriptor = Object.getOwnPropertyDescriptor(manager, 'listBundles');
     const original = manager.listBundles;
-    async function listBundles(this: RuntimeContext['pluginManager']) {
-      const bundles = await original.call(this);
+    async function listBundles(this: RuntimeContext['pluginManager'], ...args: Parameters<typeof original>) {
+      const bundles = await original.apply(this, args);
       return bundles.map(bundle => {
         if (!bundle.installed || bundle.error) return bundle;
         try {

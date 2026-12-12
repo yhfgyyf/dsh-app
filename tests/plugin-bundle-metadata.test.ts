@@ -33,6 +33,7 @@ test('detail metadata follows the resolved profile package through the real mana
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, 'package.json'), JSON.stringify({ name: bundleName, version,
         description: `Description ${version}`, type: 'module', main: 'index.mjs', dsh: { bundle: { patch: './cordis.patch.yml' } } }));
+      await writeFile(join(dir, 'README.md'), '# Long documentation\n');
       await writeFile(join(dir, 'index.mjs'), `export function apply(ctx) { ctx.provide('metadataProbe', '${version}'); }\n`);
       await writeFile(join(dir, 'cordis.patch.yml'), `- insert:
     - id: plugin-manager
@@ -69,9 +70,15 @@ test('detail metadata follows the resolved profile package through the real mana
     const old = before.find((row: any) => row.name === bundleName);
     assert.equal(old.version, '0.1.3', 'Reproduce the stale installed-bundle version');
     assert.equal(old.readOnlyReason, 'management-required');
+    const detail = () => ctx.typertGateway.invoke({ namespace: 'pluginManager', method: 'readBundleDetail',
+      args: { name: bundleName, language: 'en' }, peer });
+    assert.equal((await detail()).status, 'found');
     const fix = ctx.plugin(metadata);
     await fix.await();
     const after = await list();
+    assert.equal((await detail()).status, 'found', 'Metadata lookup preserves the host document API');
+    assert.deepEqual(await ctx.pluginManager.listBundles({ names: ['missing-test-bundle'] }), [],
+      'A filtered lookup must not return the first package for an unknown bundle');
     const current = after.find((row: any) => row.name === bundleName);
     assert.deepEqual(current, { ...old, version: '0.2.0', description: 'Description 0.2.0',
       meta: { title: bundleName, description: 'Description 0.2.0' } }, 'Only display metadata changes');
@@ -86,6 +93,7 @@ test('detail metadata follows the resolved profile package through the real mana
     assert.deepEqual(await list(), await originalList.call(ctx.pluginManager), 'An unreadable install retains the original diagnostics');
     await writeFile(manifestPath, JSON.stringify(manifest));
     await fix.dispose();
+    assert.equal((await detail()).status, 'found');
     assert.deepEqual(await list(), before, 'Disposal restores the original method and RPC binding');
   } finally {
     await ctx?.fiber.dispose();

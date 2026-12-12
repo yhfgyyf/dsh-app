@@ -1,0 +1,25 @@
+--- a/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js
++++ b/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js
+@@ -9212,5 +9212,4 @@
+         } = props.actions;
+       const tabs = props.usePluginTabs(snapshot => snapshot);
+-      const bundleDetails = props.useBundleDetails(snapshot => snapshot);
+       const language = props.useLocale(snapshot => snapshot.active);
+       const selectedTab = props.useStore(state => state.tab);
+@@ -9658,15 +9657,5 @@
+             renderSlot,
+             inMore: backToMore,
+-            detail: (0, react_jsx_runtime.jsx)(BundleDetailSection, {
+-              name: openPkg.name,
+-              version: openPkg.version,
+-              fromNpm: openPkg.availability === "missing",
+-              language,
+-              details: bundleDetails,
+-              t,
+-              load: props.loadDetail,
+-              retry: props.retryDetail,
+-              image: props.detailImage
+-            }),
++            detail: null,
+             onBack: backFromPackage,
+             onSetEnabled: setPackageEnabled,
