@@ -27,6 +27,9 @@ def copy(a, b):
 
 # Preserve the reviewed Electron shell and old-world native providers from this base.
 base_version = {
+    '949478ee7e72e49690b9125e9545bdaf3df1c43d704891713074ea7cf8b635bd': '0.1.66-1',
+    '1670b3e04fac7e4404d778c642d36e98b28d594f8356bcff60913d718d6dcaaf': '0.1.65-1',
+    'e4bd2be03e4198eed9232b74510ab5c64554f36f3837f7d50ab0cacdc2ecda75': '0.1.64-1',
     '6ff5f1a4576a3384e60d1a55388f60801a7e69c1d003960c54b9ec6b4e1d581d': '0.1.59-1',
     '1146ff60cb6272e98213347091027509e8b9c32ee784959cde8993d875ba07da': '0.1.58-1',
     '69df3d458308bf436405e35bbe6069c117fd335b1d121dcd26cc3a84fbde06b3': '0.1.56-1',
@@ -51,7 +54,7 @@ assert read(runtime / 'kylin-build.json')['debianVersion'] == base_version
 pins = read(source / 'runtime/dependencies.json')
 core = pins['dsh']
 node_replaced = bool(args.node_distribution)
-if not node_replaced and base_version in ('0.1.58-1', '0.1.59-1'):
+if not node_replaced and base_version in ('0.1.58-1', '0.1.59-1', '0.1.64-1', '0.1.65-1', '0.1.66-1'):
     previous = read(runtime / 'kylin-build.json')
     if previous['node'] != pins['node'] or previous.get('nodeSha256') != sha(runtime / 'node/bin/node'):
         raise ValueError('This core requires the tested Node 24.22.3 old-world SDK')
@@ -92,7 +95,7 @@ if args.runtime_source:
     copy(old_packages[speech], speech_port)
     for name, expected in speech_originals.items():
         assert sha(new_packages[speech] / 'lib' / name) == expected, 'Rebase the offline LoongArch speech port'
-    if core == '0.3.0-alpha.1':
+    if core in ('0.3.0-alpha.1', '0.3.0-rc.2'):
         wasm = '@deepseek-ai/libreoffice-kit-wasm'
         wasm_archive = Path(args.office_wasm or '').resolve()
         assert wasm_archive.is_file() and sha(wasm_archive) == 'ca6f0dc6189c2f8a9bf6cc489a04a4ee547b7b747fa0739d2d651e843137301a', 'Expected the verified libreoffice-kit-wasm 0.2.4 archive'
@@ -114,13 +117,19 @@ if args.runtime_source:
                 shutil.rmtree(directory)
     installed = []
     for name, directory in new_packages.items():
-        if name in ports:
+        # There is no LoongArch Computer Use provider. Exclude native helpers built for the packaging host.
+        if name in ports or name in {'@deepseek-ai/dsh-cua-windows', '@deepseek-ai/dsh-cua-macos'}:
             continue
         metadata = read(directory / 'package.json')
         def accepts(values, target):
             return not values or target not in [v[1:] for v in values if v.startswith('!')] and (not any(not v.startswith('!') for v in values) or target in values)
         if not accepts(metadata.get('os'), 'linux') or not accepts(metadata.get('cpu'), 'loong64'):
             continue
+        if name == '@deepseek-ai/dsh-cua-animations':
+            target = work / 'cua-animations'
+            copy(directory, target)
+            if (target / 'native/bin').exists(): shutil.rmtree(target / 'native/bin')
+            directory = target
         # The Office package publishes frame-forwarding addons for macOS and Windows.
         # On Linux its supported frontend is the optional WASM package.
         if name == '@deepseek-ai/libreoffice-kit':
@@ -170,13 +179,21 @@ for path in [app / 'dist', *(app / 'dist').rglob('*')]:
 package = read(app / 'package.json'); package['version'] = version; save(app / 'package.json', package)
 for name in ['README.md', 'README.en.md']: shutil.copy2(source / name, app / name)
 for directory in ['app', 'node_modules/dsh-desktop-surface']:
-    shutil.copy2(source / '.runtime' / directory / 'desktop.patch.yml', runtime / directory / 'desktop.patch.yml')
-    for name in ['index.ts', 'browser-use.ts', 'task-notifications.ts']:
+    patch = source / '.runtime' / directory / 'desktop.patch.yml'
+    assert patch.read_text().count('id: ui-cua') == 1 and './cua-x11.mjs' in patch.read_text()
+    shutil.copy2(patch, runtime / directory / 'desktop.patch.yml')
+    for name in ['index.ts', 'legacy-settings.ts', 'browser-use.ts', 'task-notifications.ts', 'cua-x11.mjs', 'cua-x11.py']:
         target = runtime / directory / name
         shutil.copy2(source / 'dist/runtime' / name, target); target.chmod(0o644)
-for name in ['browser-use.js', 'task-notifications.js']:
+for name in ['legacy-settings.js', 'browser-use.js', 'task-notifications.js']:
     compiled = runtime / 'node_modules/dsh-desktop-surface' / name
     shutil.copy2(source / '.runtime/node_modules/dsh-desktop-surface' / name, compiled); compiled.chmod(0o644)
+if base_version not in ('0.1.65-1', '0.1.66-1') or args.runtime_source:
+    subprocess.run([sys.executable, str(source / 'scripts/kylin/cua-platform.py'), str(runtime)], check=True)
+if core == '0.3.0-rc.2':
+    if base_version != '0.1.66-1' or args.runtime_source:
+        subprocess.run(['node', str(source / 'scripts/kylin/ptc-compat.mjs'), str(runtime)], check=True)
+    subprocess.run(['node', str(source / 'scripts/kylin/voice-input.mjs'), str(runtime)], check=True)
 for relative, mode in [('usr/bin/dsh-browser-cdp', 0o755), ('usr/share/applications/dsh-browser-cdp.desktop', 0o644)]:
     target = stage / relative
     shutil.copy2(source / 'scripts/kylin' / target.name, target); target.chmod(mode)
@@ -191,6 +208,7 @@ save(runtime / 'runtime.json', meta)
 build = read(runtime / 'kylin-build.json')
 build.update(app=version, dsh=core, debianVersion=version + '-1', sourceCommit=args.source_commit,
     builtAt=datetime.datetime.now(datetime.timezone.utc).isoformat(), basePackageSha256=sha(archive),
+    computerUse='DSH CUA with Kylin X11 provider, foreground actions and session consent',
     browserUse='Exclusive official CDP attach on loopback 127.0.0.1:9222 with native LBrowser discovery',
     taskNotifications='Completed/interrupted task notifications; LauncherEntry count plus red numeric window/tray icon for UKUI',
     inheritedValidation={'baseVersion': base_version, 'checks': build.get('currentValidation')},
@@ -205,6 +223,7 @@ save(runtime / 'kylin-build.json', build)
 notes = stage / 'usr/share/doc/dsh-desktop/README.Kylin'
 notes.write_text('DSH Desktop ' + version + ' / core ' + core + ' / Kylin V10 old-world ABI1\n\n'
     f"Browser Use: see README.Browser-Use. Electron {build['electron']}, Node {build['node']}, Python {build['python']}.\n"
+    'Computer Use: enable in Plugins on an unlocked local X11 desktop. Physical input requires session approval.\n'
     'Background tasks notify on completion or unexpected interruption. Deliberate Stop is silent.\n'
     'Unread session counts use LauncherEntry plus a red numeric window/tray icon for UKUI.\n'
     'No user extensions are preinstalled; existing user profiles/plugins are preserved.\n'
@@ -218,21 +237,28 @@ for name in read(runtime / 'package.json')['dependencies']:
     assert read(runtime / 'node_modules' / name / 'package.json')['name'] == name, name
 
 # The LoongArch SDK, its old-world native addons and the portable Office engine remain available offline.
-if core == '0.3.0-alpha.1':
+if core in ('0.3.0-alpha.1', '0.3.0-rc.2'):
     # Liftoff on the old-world Node build fails inside LibreOfficeKit initialization.
     # TurboFan converts the same document, but cold compilation needs a longer timeout.
     launcher = runtime / 'bin/node'
     command = 'exec "$dsh_runtime_root/node/bin/node" --experimental-strip-types --expose-internals "$@"'
     original = launcher.read_text()
-    assert original.count(command) == 1, 'Review the Kylin Node launcher before changing its WASM flags'
-    launcher.write_text(original.replace(command, command.replace('--experimental-strip-types', '--no-liftoff --experimental-strip-types')))
+    patched_command = command.replace('--experimental-strip-types', '--no-liftoff --experimental-strip-types')
+    if base_version in ('0.1.64-1', '0.1.65-1', '0.1.66-1'):
+        assert original.count(patched_command) == 1
+    else:
+        assert original.count(command) == 1, 'Review the Kylin Node launcher before changing its WASM flags'
+        launcher.write_text(original.replace(command, patched_command))
     subprocess.run(['/bin/sh', '-n', str(launcher)], check=True)
     office_service = runtime / 'node_modules/@deepseek-ai/dsh-office-kit/lib/index.js'
-    assert sha(office_service) == '5b1b64f5f362134046eed99e051b69aab0c92a0e97407c679487a8edb5aec195', 'Review the upstream Office timeout'
-    default_timeout = 'timeoutMs: z.natural().min(1).max(2147483647).default(6e4)'
-    service = office_service.read_text()
-    assert service.count(default_timeout) == 1
-    office_service.write_text(service.replace(default_timeout, default_timeout.replace('6e4', '3e5')))
+    if base_version in ('0.1.64-1', '0.1.65-1', '0.1.66-1') and not args.runtime_source:
+        assert sha(office_service) == '4d2ad234b228cade4f073243f25cc457981ae9a06f54bb06c38c876db6377b15'
+    else:
+        assert sha(office_service) == '5b1b64f5f362134046eed99e051b69aab0c92a0e97407c679487a8edb5aec195', 'Review the upstream Office timeout'
+        default_timeout = 'timeoutMs: z.natural().min(1).max(2147483647).default(6e4)'
+        service = office_service.read_text()
+        assert service.count(default_timeout) == 1
+        office_service.write_text(service.replace(default_timeout, default_timeout.replace('6e4', '3e5')))
     build['officeWasm'] = {'nodeFlag': '--no-liftoff', 'defaultTimeoutMs': 300000}
     removed_bytes = 0
     for path in runtime.rglob('*.map'):

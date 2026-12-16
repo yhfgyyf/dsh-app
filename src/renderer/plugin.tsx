@@ -7,7 +7,6 @@ import type { BrowserContext } from './sidebar-browser.tsx';
 import { UpdateIcon, UpdateScheduleSettings } from './updates.tsx';
 import { KylinChatReply } from './kylin-chat-reply.tsx';
 import { installLocalOpen } from './local-open.tsx';
-import { ComputerControl, ComputerSettings } from './computer-use.tsx';
 import { BrowserUseSettings } from './browser-use.tsx';
 import { installDocumentPreviews } from './document-preview.tsx';
 import type { DocumentContext } from './document-preview.tsx';
@@ -94,7 +93,6 @@ function TitleBar({ state, reconnect }: { state: StateSource; reconnect: () => v
     <span className="desktop-title">{title.replace(/\s*[·|—-]\s*DSH.*$/, '') || 'DSH Desktop'}</span>
     <div className="desktop-title-actions">
       <UpdateIcon />
-      <ComputerControl />
       <span className="desktop-status" role="status" title={status === 'connected' ? '已连接本机 DSH' : 'DSH 连接中断'}><i data-connected={status === 'connected'} />{status === 'connected' ? '本机' : status === 'connecting' ? '连接中' : '离线'}</span>
       {status !== 'connected' && <button onClick={reconnect}>重连</button>}
     </div>
@@ -114,7 +112,7 @@ function DesktopSettings() {
   return <div className="desktop-general-settings"><div className="desktop-settings-row"><div><strong>桌面应用</strong><p>{info ? `DSH Desktop ${info.version} · 独立本机运行` : 'DSH Desktop'}</p></div><button onClick={() => { void window.dshDesktop?.showConnection(); }}>运行状态</button></div>
     <div className="desktop-settings-row"><div><strong>手机远程连接</strong><p>注册中继并扫码绑定手机。</p></div><button aria-expanded={showConnections} onClick={() => setShowConnections(!showConnections)}>管理连接</button></div>
     {showConnections && <RemoteAccessSettings />}
-    <UpdateScheduleSettings /><ComputerSettings /><BrowserUseSettings /></div>;
+    <UpdateScheduleSettings /><BrowserUseSettings /></div>;
 }
 
 /** Route menu actions to their owners; search still uses a version-pinned UI control. */

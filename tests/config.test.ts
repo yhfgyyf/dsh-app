@@ -78,10 +78,11 @@ test('default preferences do not share mutable state', () => {
   assert.equal(defaultPreferences().window.width, 1320);
 });
 
-test('computer opt-in persists and older preferences default to disabled', () => {
-  const { computerEnabled, ...old } = defaultPreferences();
-  assert.equal(computerEnabled, false);
-  assert.equal(parsePreferences(old).computerEnabled, false);
-  assert.equal(parsePreferences({ ...old, computerEnabled: true }).computerEnabled, true);
-  assert.throws(() => parsePreferences({ ...old, computerEnabled: 'true' }));
+test('a legacy computer switch never grants official Computer Use access', () => {
+  assert.equal('computerEnabled' in defaultPreferences(), false);
+  for (const previous of [true, false, 'true']) {
+    const preferences = parsePreferences({ ...defaultPreferences(), computerEnabled: previous, browserUseEnabled: true });
+    assert.equal('computerEnabled' in preferences, false);
+    assert.equal(preferences.browserUseEnabled, true);
+  }
 });

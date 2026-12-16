@@ -34,6 +34,22 @@ if ($setup.ExitCode -ne 0) {
   throw "Installer failed: $($setup.ExitCode)"
 }
 if (!(Test-Path $exe) -or !(Test-Path $node)) { throw 'Installed binaries are missing' }
+# Recreate the private SDK manifest shipped through Desktop 0.1.63 before overlaying Setup.
+$legacy = Join-Path $install 'resources/runtime/computer-use'
+New-Item -ItemType Directory -Path (Join-Path $legacy 'bin') -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $legacy 'bin/cua-driver.exe') -Value 'retired SDK fixture'
+$legacyPackage = @'
+{
+  "name": "dsh-desktop-computer-use-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@trycua/cua-driver": "0.25.0"
+  }
+}
+'@
+[IO.File]::WriteAllText((Join-Path $legacy 'package.json'), ($legacyPackage.Replace("`r", '') + "`n"), [Text.Encoding]::ASCII)
 $retryLog = Join-Path $data 'locked-identical.log'
 $linger = Start-Process -FilePath $node -ArgumentList @('-e', 'setInterval(()=>{},1000)') -WindowStyle Hidden -PassThru
 try {
@@ -44,6 +60,7 @@ try {
 } finally {
   if (!$linger.HasExited) { $linger.Kill(); $linger.WaitForExit() }
 }
+if (Test-Path $legacy) { throw 'Overlay installation left the retired Computer Use SDK behind' }
 $shortcut = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/DSH Desktop/DSH Desktop.lnk'
 $shortcutItem = (New-Object -ComObject Shell.Application).NameSpace((Split-Path $shortcut)).ParseName((Split-Path $shortcut -Leaf))
 if (!$shortcutItem -or $shortcutItem.ExtendedProperty('System.AppUserModel.ID') -ne 'io.dsh.desktop') { throw 'Installed shortcut lacks the task notification / overlay identity' }

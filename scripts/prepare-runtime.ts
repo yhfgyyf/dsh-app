@@ -1,4 +1,8 @@
 import { cp, mkdir, readFile, writeFile, realpath, chmod, rename } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { nativeBuildEnvironment } from '../vendor/harness-desktop/apps/desktop/scripts/native-package-builds.mjs';
+import { buildCuaAnimator } from '../vendor/harness-desktop/apps/desktop/scripts/build-cua-animator.ts';
+import { verifySharedTextureAddons } from '../vendor/harness-desktop/apps/desktop/scripts/verify-shared-texture.mjs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -53,8 +57,19 @@ const artifactInstaller = await import(new URL('install-artifact-links.mjs', imp
 await artifactInstaller.applyArtifactLinks();
 const sidebarInstaller = await import(new URL('install-sidebar-autoclose.mjs', import.meta.url).href);
 await sidebarInstaller.applySidebarAutoclose();
-const computerInstaller = await import(new URL('prepare-computer-use.ts', import.meta.url).href);
-await computerInstaller.prepareComputerUse();
+if (process.platform === 'darwin' || process.platform === 'win32') {
+  const target = { platform: process.platform, arch: process.arch };
+  const nativeBuild = join(root, 'vendor/harness-desktop/apps/desktop/native/shared-texture/scripts/build.ts');
+  execFileSync(process.execPath, [nativeBuild, '--arch', target.arch], { stdio: 'inherit', windowsHide: true });
+  await verifySharedTextureAddons(destination, target);
+  if (process.platform === 'win32') {
+    // The npm provider includes the Windows helper. The preview producer links the installed Office SDK.
+    const capture = join(destination, 'node_modules/@deepseek-ai/dsh-app-cast');
+    execFileSync(process.execPath, [join(capture, 'native/build.mjs'), '--arch', target.arch],
+      { cwd: capture, env: nativeBuildEnvironment(target.arch), stdio: 'inherit', windowsHide: true });
+  }
+  buildCuaAnimator(destination, target);
+}
 const marketplaceInstaller = await import(new URL('install-plugin-marketplace.mjs', import.meta.url).href);
 await marketplaceInstaller.applyPluginMarketplace();
 const progressiveImageInstaller = await import(new URL('install-progressive-images.mjs', import.meta.url).href);

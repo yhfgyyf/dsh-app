@@ -37,12 +37,7 @@ await cp(join(root, '.test-data/update-network/latest.json'), join(output, 'wind
 const presetChecks = JSON.parse(await readFile(join(root, 'docs/evidence/audit-switch.json'), 'utf8'));
 if (presetChecks.status !== 'pass' || presetChecks.results.length < 8 || presetChecks.results.some((result: { status: string }) => result.status !== 'pass')) throw new Error('Preset verification did not pass.');
 await writeFile(join(output, 'windows-preset-report.json'), JSON.stringify({ status: presetChecks.status, scope: presetChecks.scope, results: presetChecks.results }, null, 2));
-const nativeLatest = JSON.parse(await readFile(join(root, '.test-data/computer-native-latest.json'), 'utf8'));
-const nativeRuns = await Promise.all((await readdir(join(root, '.test-data/computer-native'))).sort().map(async directory => JSON.parse(await readFile(join(root, '.test-data/computer-native', directory, 'report.json'), 'utf8'))));
-if (nativeRuns.some(run => run.failures.length)) throw new Error('Native computer verification contained a failed run.');
-await writeFile(join(output, 'windows-computer-native-report.json'), JSON.stringify({ ...nativeLatest, runs: nativeRuns }, null, 2));
-await cp(join(root, '.test-data/computer-tools-latest.json'), join(output, 'windows-computer-tools-report.json'));
-await cp(join(root, '.test-data/computer-settings-latest.json'), join(output, 'windows-computer-settings-report.json'));
+await cp(join(root, '.test-data/official-computer-use.json'), join(output, 'windows-computer-use-report.json'));
 for (const name of ['browser-use', 'browser-use-settings']) {
   const browser = JSON.parse(await readFile(join(root, 'docs/evidence', name + '.json'), 'utf8'));
   if (browser.status !== 'pass' || browser.platform !== 'win32') throw new Error('Windows Browser Use verification did not pass.');

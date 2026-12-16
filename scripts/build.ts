@@ -4,14 +4,12 @@ import { builtinModules, stripTypeScriptTypes } from 'node:module';
 import { copyFile, mkdir, cp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyComputerDriverBuild } from './build-computer-driver.ts';
 import { buildCollabPlugin } from './build-collab-plugin.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const kylinBuild = process.argv.includes('--kylin-abi1');
 const nodeTarget = kylinBuild ? 'node20' : 'node24';
 const chromiumTarget = kylinBuild ? 'chrome126' : 'chrome148';
-if (process.platform === 'darwin') await verifyComputerDriverBuild(resolve(root, '.runtime/computer-use'));
 const nativeExternals = ['electron', ...builtinModules, ...builtinModules.map((name) => `node:${name}`)];
 const auditInstaller = await import(new URL('install-audit-compat.mjs', import.meta.url).href);
 await auditInstaller.applyAuditCompat({ nodeModules: resolve(root, '.runtime/node_modules'), pluginRoot: resolve(root, '.runtime/node_modules/dsh-audit-mode'), backupHome: resolve(root, '.build-runtime') });
@@ -26,7 +24,7 @@ await progressiveImageInstaller.applyProgressiveImages();
 const workspaceInstaller = await import(new URL('install-workspace-dependencies.mjs', import.meta.url).href);
 await workspaceInstaller.applyWorkspaceDependencies();
 
-for (const entry of ['main', 'preload', 'updater', 'whale-preload', 'computer-preview-preload', 'content-find-preload']) {
+for (const entry of ['main', 'preload', 'updater', 'whale-preload', 'content-find-preload']) {
   await build({ configFile: false, root, build: { outDir: resolve(root, 'dist', entry), target: nodeTarget, lib: { entry: resolve(root, 'src', entry, 'index.ts'), formats: ['cjs'], fileName: () => 'index.cjs' }, rolldownOptions: { external: nativeExternals } } });
 }
 
@@ -86,14 +84,21 @@ await build({
   base: './',
   build: { outDir: resolve(root, 'dist/renderer/setup'), target: chromiumTarget, emptyOutDir: true },
 });
-await build({ configFile: false, root: resolve(root, 'src/renderer/computer-preview'), base: './', build: { outDir: resolve(root, 'dist/renderer/computer-preview'), target: chromiumTarget, emptyOutDir: true } });
 await build({ configFile: false, root: resolve(root, 'src/renderer/content-find'), base: './', build: { outDir: resolve(root, 'dist/renderer/content-find'), target: 'chrome126', emptyOutDir: true } });
 
 await mkdir(resolve(root, 'dist/runtime'), { recursive: true });
-for (const name of ['index.ts', 'index-injections.ts', 'directory-picker.ts', 'computer-use.ts', 'browser-use.ts', 'task-notifications.ts', 'legacy-settings.ts', 'plugin-marketplace.ts', 'plugin-security-host.ts', 'plugin-security.ts', 'plugin-audit-package.ts', 'collab-transport.ts', 'cordis.yml', 'desktop.patch.yml', 'package.json']) await copyFile(resolve(root, 'src/runtime', name), resolve(root, 'dist/runtime', name));
-// Reuse the official preset declarations without mounting the Web App surface.
+for (const name of ['index.ts', 'index-injections.ts', 'directory-picker.ts', 'browser-use.ts', 'task-notifications.ts', 'legacy-settings.ts', 'plugin-marketplace.ts', 'plugin-security-host.ts', 'plugin-security.ts', 'plugin-audit-package.ts', 'collab-transport.ts', 'cordis.yml', 'desktop.patch.yml', 'package.json']) await copyFile(resolve(root, 'src/runtime', name), resolve(root, 'dist/runtime', name));
+// Use the upstream settings, lazy native providers and presets without mounting the Web App surface.
 const desktopPatchPath = resolve(root, 'dist/runtime/desktop.patch.yml');
 let desktopPatch = await readFile(desktopPatchPath, 'utf8');
+const cuaPatch = kylinBuild ? 'src/runtime/cua-kylin.patch.yml' : '.runtime/node_modules/@deepseek-ai/dsh-web-app/cua.patch.yml';
+desktopPatch += '\n' + await readFile(resolve(root, cuaPatch), 'utf8');
+if (kylinBuild) {
+  desktopPatch = desktopPatch.replace('defaultProvider: sensevoice-local', 'defaultProvider: sensevoice-local\n        autoOrder: [sensevoice-local]');
+  for (const file of ['cua-x11.mjs', 'cua-x11.py']) {
+    await copyFile(resolve(root, 'src/runtime', file), resolve(root, 'dist/runtime', file));
+  }
+}
 for (const preset of ['standard', 'chat', 'ptc', 'minimal', 'cordis']) desktopPatch += '\n' + await readFile(resolve(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets', `${preset}.patch.yml`), 'utf8');
 await writeFile(desktopPatchPath, desktopPatch);
 // Evaluate desktop overrides with the package's own React and components.
@@ -127,6 +132,10 @@ await build({ configFile: false, plugins: [{
   },
 }], root: resolve(root, 'src/renderer'), base: '/__dsh_desktop__/app/', build: { outDir: resolve(root, 'dist/renderer/app'), target: chromiumTarget, emptyOutDir: true } });
 
+// Load the official Host plugin from the runtime so it shares the Host's Cordis services.
+const textureHost = await readFile(resolve(root, 'vendor/harness-desktop/apps/desktop-host/src/shared-texture.ts'), 'utf8');
+await writeFile(resolve(root, 'dist/runtime/shared-texture.js'), stripTypeScriptTypes(textureHost, { mode: 'transform' }));
+await cp(resolve(root, 'vendor/harness-desktop/LICENSE'), resolve(root, 'dist/runtime/LICENSE-harness-desktop'));
 await cp(resolve(root, 'src/runtime/remote'), resolve(root, 'dist/runtime/remote'), { recursive: true });
 await cp(resolve(root, 'dist/runtime'), resolve(root, '.runtime/app'), { recursive: true });
 await mkdir(resolve(root, '.runtime/local-plugins'), { recursive: true });
@@ -137,13 +146,13 @@ await writeFile(resolve(root, '.runtime/local-plugins/package.json'), '{\n  "pri
 const surfaceRoot = resolve(root, '.runtime/node_modules/dsh-desktop-surface');
 await cp(resolve(root, 'dist/runtime'), surfaceRoot, { recursive: true });
 // Node cannot strip TypeScript inside node_modules; compile the host entries.
-for (const name of ['directory-picker', 'computer-use', 'browser-use', 'task-notifications', 'legacy-settings', 'plugin-marketplace', 'plugin-security-host', 'plugin-security', 'plugin-audit-package']) {
+for (const name of ['directory-picker', 'browser-use', 'task-notifications', 'legacy-settings', 'plugin-marketplace', 'plugin-security-host', 'plugin-security', 'plugin-audit-package']) {
   const source = await readFile(resolve(root, 'src/runtime', `${name}.ts`), 'utf8');
   const compiled = stripTypeScriptTypes(source).replaceAll("'./plugin-audit-package.ts'", "'./plugin-audit-package.js'").replaceAll("'./plugin-security.ts'", "'./plugin-security.js'");
   await writeFile(resolve(surfaceRoot, `${name}.js`), compiled);
 }
 const surfacePatch = await readFile(resolve(surfaceRoot, 'desktop.patch.yml'), 'utf8');
-await writeFile(resolve(surfaceRoot, 'desktop.patch.yml'), surfacePatch.replace('./directory-picker.ts', './directory-picker.js').replace('./computer-use.ts', './computer-use.js').replace('./plugin-marketplace.ts', './plugin-marketplace.js').replace('./plugin-security-host.ts', './plugin-security-host.js'));
+await writeFile(resolve(surfaceRoot, 'desktop.patch.yml'), surfacePatch.replace('./directory-picker.ts', './directory-picker.js').replace('./plugin-marketplace.ts', './plugin-marketplace.js').replace('./plugin-security-host.ts', './plugin-security-host.js'));
 const runtimeManifestPath = resolve(root, '.runtime/package.json');
 const runtimeManifest = JSON.parse(await readFile(runtimeManifestPath, 'utf8'));
 runtimeManifest.dependencies['dsh-desktop-surface'] = 'file:./app';

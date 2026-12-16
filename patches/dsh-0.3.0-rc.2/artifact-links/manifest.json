@@ -1,0 +1,13 @@
+{
+  "dsh": "0.3.0-rc.2",
+  "files": [
+    {
+      "kind": "runtime-primitives",
+      "package": "@deepseek-ai/dsh-client-ui-primitives",
+      "path": "@deepseek-ai/dsh-client-ui-primitives/lib/client.js",
+      "before": "61ee51dd5af12681961a3c2f7ad7d98596b721c663afb6682c0c3cb281213d2b",
+      "after": "444f2384af164a041628a6e454ab73df043a6576edac4fce71e515ad0e0b519a",
+      "patchSha256": "a608a3a9d1020098f4b6316e4ecb382f4022fbdc16353c1a30fdbcb4e822e0d1"
+    }
+  ]
+}

@@ -4,9 +4,18 @@
 
 简体中文 | [English](README.en.md)
 
-独立的 DeepSeek Harness 桌面应用，支持 **macOS Apple Silicon、Windows x64 和银河麒麟龙芯**。当前源码版 **0.1.61** 内置 **DeepSeek Harness 0.3.0-alpha.1**，持续跟进 DSH 上游版本。
+独立的 DeepSeek Harness 桌面应用，支持 **macOS Apple Silicon、Windows x64 和银河麒麟龙芯**。当前源码版 **0.1.67** 内置 **DeepSeek Harness 0.3.0-rc.2**，持续跟进 DSH 上游版本。
 
 应用内置 Node.js 与 DSH 核心，使用独立 Electron 主进程、React 入口和 Cordis 组装。无需预先启动 DSH Web。会话、模型、工具、审批和附件复用 DSH 的核心服务及功能组件。
+
+## 麒麟龙芯 0.1.67 预览版支持 Computer Use（自动电脑操作）
+
+[下载麒麟 V10 SP1 2403 旧 ABI 安装包及 SHA-256 校验文件](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.67)
+
+- 在「插件 → 内置 → 自动电脑操作」开启功能。麒麟使用 DSH 原有授权界面和龙芯 X11 适配器。支持已打开的本地应用窗口。截图需要窗口完整可见，输入还需开启「允许请求使用系统鼠标和键盘」并在会话中确认。输入文字会短暂使用文本剪贴板。
+- 通过 UKUI 的 X11 桌面启动，需 XTEST、libXtst 和 GTK 3。Wayland、后台操作、实时预览和动画暂不可用。默认工作区沙箱需要系统的 bubblewrap 或可用的 Landlock。
+- 修复了旧 Profile 启用语音输入插件后，保存 SenseVoice 模型或语言时报配置被覆盖的问题。升级时保留原来的插件和个人设置。
+- 本地朗读单独安装 `dsh-read-aloud-local-0.3.2-rc.2.tgz`。如已启用官方「语音朗读」，先停用它，再启用「语音朗读（本地版）」。首次使用时选择下载 Matcha 中英模型。已有完整模型可以复用。
 
 ## 麒麟龙芯 0.1.61 预览版
 
@@ -152,7 +161,7 @@ Office 文件在本机解析。Word/PowerPoint 的预览禁用联网资源和外
 | --- | --- | --- |
 | macOS 13+ Apple Silicon | `DSH-Desktop-*-macOS-arm64.zip` | 解压，将 `DSH Desktop.app` 放入应用程序目录 |
 | Windows 10/11 x64 | `DSH-Desktop-*-Windows-x64-Setup.exe` | 运行安装程序，默认按当前用户安装，无需管理员权限 |
-| 银河麒麟 V10 SP1 龙芯（旧 ABI、glibc 2.28） | `DSH-Desktop-*-Kylin-V10-loongarch64.deb` | 按 Release 附带的麒麟安装说明手动安装；不提供应用内自动更新 |
+| 银河麒麟 V10 SP1 2403 龙芯旧 ABI | `DSH-Desktop-0.1.67-Kylin-V10-loongarch64.deb` | 按 [麒麟安装说明](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.67) 手动安装 |
 
 打开应用，在“设置 → 模型”配置提供方与密钥，选择工作区并创建会话。已有 DSH 用户直接沿用 `~/.dsh` 中的配置；Windows 默认对应 `%USERPROFILE%\.dsh`。安装包内已包含运行所需的 Node 和 DSH，无需另外安装。
 
@@ -169,7 +178,7 @@ Windows 从 v0.1.6 起将旧安装目录整体保留在相邻备份目录，再�
 ## 能力
 
 - macOS、Windows、银河麒麟三平台语音输入，支持录音转文字；各平台准备和验证范围见下文。
-- macOS / Windows 提供 Browser Use 与 Computer Use，开关位于设置中。
+- macOS / Windows 提供 Browser Use 与 Computer Use，分别在通用设置和内置插件配置中管理。
 - 工作区与会话列表、历史、重命名、分支、删除、搜索、日志导出。
 - 流式文本、推理、Markdown、代码、工具详情、图片与 MP4 附件。
 - 模型提供方配置、权限审批、计划、目标、问答、工作流与子代理。
@@ -180,7 +189,7 @@ Windows 从 v0.1.6 起将旧安装目录整体保留在相邻备份目录，再�
 - 聊天与右侧栏支持选中文字后右键复制，输入框提供剪切、粘贴、撤销与全选。
 - “在本地打开”使用系统默认应用打开右侧当前文件；菜单可选择其他应用、在文件夹中显示、选择文件或文件夹。没有当前文件时弹出文件选择器，工作区文件夹作为单独菜单项保留。
 
-Desktop `0.1.61` 内置 DSH `0.3.0-alpha.1`、Auto Router `0.2.4`、Audit `0.6.1` 和 Progressive Tools `0.3.2`，包含这些插件针对新核心的兼容补丁。TUI `0.2.0` 用于跨端兼容测试，单独安装到 DSH 的 TUI profile。具体 Git 提交固定在 [依赖清单](runtime/dependencies.json)。
+Desktop `0.1.67` 内置 DSH `0.3.0-rc.2`、Auto Router `0.2.4`、Audit `0.6.1` 和 Progressive Tools `0.3.2`，包含这些插件针对新核心的兼容补丁。TUI `0.2.0` 用于跨端兼容测试，单独安装到 DSH 的 TUI profile。具体 Git 提交固定在 [依赖清单](runtime/dependencies.json)。
 
 部分能力依赖所选模型或外部工具：MP4 需要提供方支持 `video_url`；Audit 的 Codex / Claude Code 后端需要对应 CLI，也可配置 DSH 模型后端。安装包不包含模型账号、密钥或这些外部 CLI。
 
@@ -216,7 +225,7 @@ DSH 仅允许当前 App 主文档请求麦克风，不授予摄像头、嵌入�
 
 ## 浏览器操作（Browser Use）
 
-macOS 和 Windows 在“设置 → 通用设置”中提供 Browser Use 开关，位于“电脑操作”下方，默认关闭。后端继续使用 Playwright MCP，通过 [Microsoft 官方 Playwright 扩展](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) 接入本机 Chrome（没有 Chrome 时使用 Edge），沿用该浏览器已有的登录状态，无需另装 Python 服务。默认在首次操作时由用户在扩展页面授权并选择标签页；不同会话使用各自的标签页组。关闭 Browser Use 会断开 DSH 连接，原浏览器登录状态保留。开关状态随 App 重启保留。
+macOS 和 Windows 在“设置 → 通用设置”中提供 Browser Use 开关，默认关闭。后端继续使用 Playwright MCP，通过 [Microsoft 官方 Playwright 扩展](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) 接入本机 Chrome（没有 Chrome 时使用 Edge），沿用该浏览器已有的登录状态，无需另装 Python 服务。默认在首次操作时由用户在扩展页面授权并选择标签页；不同会话使用各自的标签页组。关闭 Browser Use 会断开 DSH 连接，原浏览器登录状态保留。开关状态随 App 重启保留。
 
 首次使用前，请在所选浏览器中安装并启用扩展。每次调用都会检查扩展是否已安装，缺少时立即提示安装地址；安装后可直接重试。若旧版已经因缺少扩展进入连接超时，请在安装扩展后完全退出并重开 DSH，清除尚未完成的连接。
 
@@ -226,28 +235,13 @@ macOS 和 Windows 在“设置 → 通用设置”中提供 Browser Use 开关�
 
 ## 电脑操作
 
-目前在 macOS 和 Windows 提供，银河麒麟尚未适配。
+[DSH 0.3.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) 的「自动电脑操作」位于「插件 → 内置插件配置」。请在这里启用、管理应用权限、设置实时预览及操作动画。旧版设置开关和标题栏图标已移除。旧版的授权不会迁移。
 
-先打开设置或标题栏显示器图标中的“电脑操作”开关；App 自动检查并申请系统权限，权限齐全且功能启动成功后开关才显示开启。
-手动开启开关即允许电脑操作，后续任务不再逐次弹窗确认；此开关独立于文件／命令审批模式。关闭开关会立即停止操作，模型不能自行开启。
-选定窗口后会显示实时画中画，可隐藏、从电脑操作菜单重新打开，或随时点击“立即停止”。画中画不会抢占键盘焦点，任务结束后自动关闭。
-窗口操作默认返回新截图和新的观察编号，供模型核对实际效果。生成桌面应用文件时，模型会先检查已有窗口、保留已有文档，再打开保存后的结果核对视图、颜色和画面范围。
-截图坐标统一使用完整截图的 0–1 相对值，包含标题栏；画中画截图不会改变操作截图的坐标比例。窗口移动或缩放后，旧坐标会被拒绝，需要重新观察。操作结果区分输入投递与重新观察，画面变化仍需结合实际目标核对。
-macOS 前台键盘输入可先用坐标定位编辑区域；前台坐标点击会在严格窗口校验内同步真实光标，避免窗口重新激活后按旧光标位置分发快捷键。后续快捷键和输入省略坐标及控件目标，以保留当前选区；长文本输入期间如果焦点离开目标窗口，会中止后续输入。`type_text` 的 `method="paste"` 模式支持需要粘贴的编辑器：替换系统剪贴板、读回核验后，向指定窗口发送粘贴快捷键。输入报错后先重新观察实际内容，不按字符计数盲目补发。
-全局停止快捷键为 macOS `⌘ + Option + Shift + Esc`、Windows `Ctrl + Alt + Shift + Esc`。
-
-macOS 首次使用需为 DSH Desktop 授予辅助功能和屏幕录制权限。
-当前 macOS 测试包使用 ad-hoc 签名，升级后可能需要重新授权。如果系统设置显示已开启，App 开关却无法开启或系统提示签名不匹配，请按[升级后的权限检查与恢复](docs/TESTING.md#macos-upgrade-permissions)处理；重新启动或签名校验通过本身不能证明原授权仍然有效。
-
-给其他用户分发并保留更新后的权限，需要使用固定开发者团队的 Developer ID 签名与 Apple 公证。参见[正式签名、历史授权迁移和构建命令](docs/MACOS-SIGNING.md)。
-截图操作需要支持图片的模型，例如 `deepseek-v4-flash-vision-exp`；纯文本模型可读取窗口的辅助功能树。
-工具支持应用/窗口查找、截图、控件点击、输入、快捷键、滚动和拖动。
-一次只允许一个会话操作桌面，完成、取消、锁屏或退出 App 后释放占用。
-Windows 需要已登录的交互桌面；锁屏和 UAC 安全桌面不能操作。整屏截图目前对应主显示器，其他显示器上的应用可按窗口观察。
+macOS 首次使用时，请按面板提示给 **DSH Computer Use.app** 授予辅助功能和屏幕录制权限。「允许请求使用系统鼠标和键盘」默认关闭。Browser Use 仍在通用设置中独立管理。上游只提供 macOS 和 Windows 后端，麒麟不显示该插件。
 
 ## 从源码构建
 
-当前 `main` 源码为 Desktop `0.1.61`，内置 DSH `0.3.0-alpha.1`，包含三平台语音适配与兼容补丁。下面的标准构建命令用于 macOS / Windows；麒麟使用独立的旧 ABI 环境，离线语音构建与固定来源见 [麒麟语音适配](patches/loongarch-speech/README.md)，安装使用 Release 的 `.deb` 及随包说明。
+此分支源码为 Desktop `0.1.67`，内置 DSH `0.3.0-rc.2`，包含三平台语音适配与兼容补丁。下面的标准构建命令用于 macOS / Windows；麒麟使用独立的旧 ABI 环境，离线语音构建与固定来源见 [麒麟语音适配](patches/loongarch-speech/README.md)，安装使用 Release 的 `.deb` 及随包说明。
 
 需要 Git、Node.js **24.22.3** 与 npm：
 

@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { createSharedTextureClientExport } from '../../vendor/harness-desktop/apps/desktop/src/shared-texture/preload.ts';
 import type { DesktopAPI } from '../shared/desktop-api.ts';
 import { isDesktopCommand, externalWebUrl } from '../shared/desktop-api.ts';
 import { validBrowserId, type BrowserState, type BrowserFindResult } from '../shared/sidebar-browser.ts';
 import type { UpdateState } from '../shared/updates.ts';
-import type { ComputerState } from '../shared/computer-use.ts';
 import type { BrowserUseState } from '../shared/browser-use.ts';
 import { readContentFindAction, readContentFindId, readContentFindState } from '../shared/content-find.ts';
 
@@ -30,15 +30,6 @@ const api: DesktopAPI = {
     const callback = (_event: unknown, state: BrowserUseState) => listener(state);
     ipcRenderer.on('desktop:browser-use-state', callback);
     return () => ipcRenderer.removeListener('desktop:browser-use-state', callback);
-  },
-  getComputerState: () => ipcRenderer.invoke('desktop:computer-state'),
-  setComputerEnabled: enabled => ipcRenderer.invoke('desktop:computer-enabled', enabled),
-  stopComputerUse: () => ipcRenderer.invoke('desktop:computer-stop'),
-  showComputerPreview: () => ipcRenderer.invoke('desktop:computer-preview'),
-  onComputerState: listener => {
-    const callback = (_event: unknown, state: ComputerState) => listener(state);
-    ipcRenderer.on('desktop:computer-state', callback);
-    return () => ipcRenderer.removeListener('desktop:computer-state', callback);
   },
   getUpdateState: () => ipcRenderer.invoke('desktop:update-state'),
   setUpdateSchedule: (schedule) => ipcRenderer.invoke('desktop:update-schedule', schedule),
@@ -97,7 +88,9 @@ const api: DesktopAPI = {
   },
 };
 
-contextBridge.exposeInMainWorld('dshDesktop', Object.freeze(api));
+const textures = process.platform === 'darwin' || process.platform === 'win32'
+  ? createSharedTextureClientExport(ipcRenderer) : undefined;
+contextBridge.exposeInMainWorld('dshDesktop', Object.freeze({ ...api, textures }));
 
 contextBridge.exposeInMainWorld('dshSimDesktop', {
   doubleClickRestore: true,

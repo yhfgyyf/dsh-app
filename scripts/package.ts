@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { runtimeManifest } from './runtime-manifest.ts';
 import { macSigningIdentity, machOFiles } from './macos-signing.ts';
 import { macSignature, verifyMacSigningContinuity } from '../src/main/macos-signature.ts';
-import { verifyComputerDriverBuild } from './build-computer-driver.ts';
 import { slimDesktopRuntime } from './slim-desktop-runtime.ts';
 import { prepareReleaseRuntime } from './prepare-release-runtime.ts';
 
@@ -21,7 +20,6 @@ const signing = await macSigningIdentity(values['developer-id'] === true);
 const developerId = !!signing.teamId;
 const root = fileURLToPath(new URL('..', import.meta.url));
 await prepareReleaseRuntime(join(root, '.runtime'));
-await verifyComputerDriverBuild(join(root, '.runtime/computer-use'));
 const version = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const output = join(root, 'release', stamp);
@@ -43,7 +41,14 @@ await run('iconutil', ['-c', 'icns', iconset, '-o', join(output, 'DSH.icns')]);
 const runtime = join(output, 'runtime');
 await cp(join(root, '.runtime'), runtime, { recursive: true, dereference: true });
 await slimDesktopRuntime(runtime, 'darwin', process.arch);
+// The official helper is already signed by DeepSeek. Keep its nested executables and TCC identity intact.
+const helperRoot = 'node_modules/@deepseek-ai/dsh-cua-macos/native/bin/darwin-' + process.arch;
+const receipt = JSON.parse(await readFile(join(runtime, helperRoot, 'current.json'), 'utf8'));
+assert.match(receipt.bundle, /^[a-f0-9]{64}$/);
+const helper = join(helperRoot, receipt.bundle, 'DSH Computer Use.app');
+await run('codesign', ['--verify', '--deep', '--strict', join(runtime, helper)]);
 const nativeFiles = developerId ? await machOFiles(runtime) : new Set<string>();
+for (const file of nativeFiles) if (file.startsWith(helper + '/')) nativeFiles.delete(file);
 const nodeEntitlements = join(output, 'node-entitlements.plist');
 if (developerId) {
   const { stdout } = await promisify(execFile)('/usr/bin/codesign', ['--display', '--entitlements', '-', '--xml', join(runtime, 'bin/node')]);
@@ -96,6 +101,7 @@ else {
   await writeFile(join(output, 'runtime-source-manifest.json'), JSON.stringify(sourceRuntime, null, 2));
 }
 await writeFile(join(output, 'runtime-manifest.json'), JSON.stringify(packagedRuntime, null, 2));
+await run('codesign', ['--verify', '--deep', '--strict', join(app, 'Contents/Resources/runtime', helper)]);
 const archive = join(output, `DSH-Desktop-${version.version}-macOS-${process.arch}.zip`);
 await run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);
 await run('/usr/bin/python3', [join(root, 'scripts/filter-mac-archive.py'), archive]);

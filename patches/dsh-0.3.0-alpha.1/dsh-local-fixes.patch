@@ -83007,3 +83007,26 @@ diff --git a/@deepseek-ai/dsh-credentials-local/lib/index.js b/@deepseek-ai/dsh-
  			this.queueRefresh();
  		});
  		watcher.on("ready", () => {
+diff --git a/@deepseek-ai/dsh-host-directory-picker-auto/lib/index.js b/@deepseek-ai/dsh-host-directory-picker-auto/lib/index.js
+--- a/@deepseek-ai/dsh-host-directory-picker-auto/lib/index.js
++++ b/@deepseek-ai/dsh-host-directory-picker-auto/lib/index.js
+@@ -131,7 +131,10 @@
+ * @param ctx - cordis context carrying the injected services.
+ */
+ async function apply(ctx) {
+-	const backend = resolveDirectoryPickerBackend({
++	// Desktop supplies its own picker over Electron IPC. Reuse it so the official
++	// client and access checks run without registering a second directoryPicker.
++	const existing = ctx.get("directoryPicker");
++	const backend = existing?.capability().kind ?? resolveDirectoryPickerBackend({
+ 		bindHost: ctx.webServer.host,
+ 		allowsRemoteAuthorities: ctx.connection.allowsRemoteAuthorities,
+ 		platform: process.platform,
+@@ -147,6 +150,7 @@
+ 			value: advertisement
+ 		});
+ 	});
++	if (existing) return;
+ 	await ctx.effect(async () => {
+ 		const name = BACKEND_PACKAGES[backend];
+ 		const id = await ctx.loader.create({ name });

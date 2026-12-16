@@ -1,0 +1,16 @@
+# Kylin ships the shared rc.2 UI, permission store and execution tools.
+- insert:
+    - id: ui-cua
+      name: '@deepseek-ai/dsh-cua'
+    - id: cua-runtime
+      name: '@deepseek-ai/dsh-cua/runtime-group'
+      group: true
+      config:
+        - id: cua-provider-registry
+          name: '@deepseek-ai/dsh-computer-use'
+          inject: [cuaEnabled]
+        - id: cua-kylin
+          name: './cua-x11.mjs'
+          inject: [cuaEnabled]
+          config:
+            agentPreset: ptc

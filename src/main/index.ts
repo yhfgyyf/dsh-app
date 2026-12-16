@@ -1,5 +1,7 @@
 import { WhaleCompanion } from './whale-companion.ts';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron';
+import { createDesktopSharedTextures } from '../../vendor/harness-desktop/apps/desktop/src/shared-texture/main.ts';
+import { DESKTOP_IPC } from '../../vendor/harness-desktop/apps/desktop/src/ipc.ts';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron';
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, extname, resolve } from 'node:path';
@@ -12,18 +14,15 @@ import { createDshTransport } from './transport.ts';
 import { DesktopRemoteAccess } from './remote-access.ts';
 import { RemoteCredentialsFile } from './remote-access-credentials.ts';
 import { DesktopRuntime } from './runtime.ts';
+import { kylinRecovery } from './kylin-recovery.ts';
 import { SidebarBrowser } from './sidebar-browser.ts';
 import { DesktopUpdates } from './updates.ts';
 import { createUpdateFetch } from './update-network.ts';
 import { installTextContextMenu } from './context-menu.ts';
 import { openLocal } from './local-open.ts';
-import { DesktopComputerUse } from './computer-use.ts';
 import { DesktopBrowserUse } from './browser-use.ts';
 import { BrowserUseCredentialsFile } from './browser-use-credentials.ts';
-import { CuaComputerDriver } from './computer-use-driver.ts';
-import { ComputerPreviewWindow } from './computer-preview.ts';
 import { ContentFindWindow } from './content-find.ts';
-import { resetDshComputerPermissions } from './macos-privacy.ts';
 import { installDesktopPermissions } from './permissions.ts';
 import { createNativeTaskNotifications, prepareTaskNotificationIdentity } from './native-task-notifications.ts';
 import { notificationSessionId } from '../shared/task-notifications.ts';
@@ -44,6 +43,24 @@ const ownInstance = app.requestSingleInstanceLock();
 if (!ownInstance) app.quit();
 else {
   let window: BrowserWindow | undefined;
+  const recovery = process.platform === 'linux' && process.arch === 'loong64' ? kylinRecovery(app.getPath('userData')) : undefined;
+  if (recovery) {
+    recovery.record('start');
+    process.on('uncaughtExceptionMonitor', () => recovery.record('main-exception'));
+    app.on('will-quit', () => recovery.record('quit'));
+  }
+  const runtimeRoot = app.isPackaged ? join(process.resourcesPath, 'runtime') : join(app.getAppPath(), '.runtime');
+  const textures = process.platform === 'darwin' || process.platform === 'win32'
+    ? createDesktopSharedTextures(runtimeRoot, () => window) : undefined;
+  function resetTextures(gpuProcessGone = false) {
+    void textures?.reset({ gpuProcessGone }).catch(error => console.error('Preview cleanup failed', error));
+  }
+  app.on('child-process-gone', (_event, details) => {
+    if (details.type === 'GPU') {
+      recovery?.record('gpu-exit', details.exitCode, details.reason);
+      resetTextures(true);
+    }
+  });
   let preferences: DesktopPreferences = defaultPreferences();
   let preferencesFile: PreferencesFile;
   let runtime: DesktopRuntime;
@@ -51,13 +68,10 @@ else {
   let remoteTray: Tray | undefined;
   let browser: SidebarBrowser | undefined;
   let updates: DesktopUpdates;
-  let computer: DesktopComputerUse;
   let browserUse: DesktopBrowserUse;
-  let computerPreview: ComputerPreviewWindow | undefined;
   let contentFind: ContentFindWindow | undefined;
   let taskNotifications: TaskNotifications;
   let notificationTarget: string | null = null;
-  let computerSettingRevision = 0;
   let connected = false;
   let connecting = false;
   let connectionError: string | undefined;
@@ -66,7 +80,6 @@ else {
   let quitting = false;
   const resources = join(app.getAppPath(), 'dist', 'renderer');
   const setupUrl = 'dsh://app/index.html';
-  const stopComputer = () => { void computer?.stop().catch(() => console.error('电脑操作驱动停止失败。')); };
 
   function info(): DesktopInfo {
     return { name: 'DSH Desktop', version: app.getVersion(), endpoint: preferences.endpoint, connected, connecting, error: connectionError, zoomFactor: preferences.zoomFactor, platform: process.platform, arch: process.arch };
@@ -103,7 +116,7 @@ else {
   async function showConnection(error?: string) {
     connected = false;
     if (error) connectionError = error;
-    if (window && !window.isDestroyed()) await window.loadURL(setupUrl);
+    if (window && !window.isDestroyed()) await (recovery?.load(window, setupUrl) ?? window.loadURL(setupUrl));
   }
 
   function sendCommand(command: DesktopCommand) {
@@ -156,7 +169,6 @@ else {
       { label: '编辑', submenu: [{ role: 'undo', label: '撤销' }, { role: 'redo', label: '重做' }, { type: 'separator' }, { role: 'cut', label: '剪切' }, { role: 'copy', label: '复制' }, { role: 'paste', label: '粘贴' }, { role: 'selectAll', label: '全选' }] },
       { label: '视图', submenu: [{ label: '切换侧边栏', accelerator: 'CmdOrCtrl+B', click: () => sendCommand('sidebar') }, { label: '打开右侧面板', accelerator: 'CmdOrCtrl+Shift+I', click: () => sendCommand('details') }, { type: 'separator' }, { role: 'reload', label: '重新加载' }, { label: '放大', accelerator: 'CmdOrCtrl+Plus', click: () => applyZoom(preferences.zoomFactor + 0.1) }, { label: '缩小', accelerator: 'CmdOrCtrl+-', click: () => applyZoom(preferences.zoomFactor - 0.1) }, { label: '实际大小', accelerator: 'CmdOrCtrl+0', click: () => applyZoom(1) }, { type: 'separator' }, { role: 'togglefullscreen', label: '切换全屏' }, { role: 'toggleDevTools', label: '开发者工具' }] },
       { role: 'windowMenu', label: '窗口' },
-      { label: '电脑操作', submenu: [{ label: '显示画中画', click: () => { void computerPreview?.show(); } }, { label: '立即停止电脑操作', accelerator: 'CmdOrCtrl+Alt+Shift+Escape', click: stopComputer }] },
       { label: '帮助', submenu: [{ label: 'DSH 项目', click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness'); } }] },
     ];
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
@@ -185,7 +197,6 @@ else {
     window.once('ready-to-show', () => window?.show());
     window.on('resize', scheduleSave);
     window.on('move', scheduleSave);
-    window.on('focus', () => { void computer.permissions(); });
     window.on('focus', updateTaskFocus).on('blur', updateTaskFocus).on('show', updateTaskFocus).on('hide', updateTaskFocus).on('minimize', updateTaskFocus).on('restore', updateTaskFocus);
     window.on('close', event => {
       scheduleSave();
@@ -198,7 +209,8 @@ else {
         } catch { window?.minimize(); }
       }
     });
-    window.on('closed', () => { stopComputer(); browser?.clear(); browser = undefined; window = undefined; connected = false; });
+    window.webContents.on('did-navigate', () => resetTextures());
+    window.on('closed', () => { resetTextures(); browser?.clear(); browser = undefined; window = undefined; connected = false; });
     window.webContents.on('did-finish-load', () => window?.webContents.setZoomFactor(preferences.zoomFactor));
     window.webContents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown' || input.alt || !(input.meta || input.control) || input.isAutoRepeat) return;
@@ -215,8 +227,13 @@ else {
       openSidebarLink(url);
       return { action: 'deny' };
     });
-    window.webContents.on('render-process-gone', () => { stopComputer(); void showConnection('界面进程已退出。请重新加载界面。'); });
-    await window.loadURL(setupUrl);
+    window.webContents.on('render-process-gone', (_event, details) => {
+      resetTextures();
+      if (quitting) return;
+      recovery?.record('renderer-exit', details.exitCode, details.reason);
+      void showConnection('界面进程已退出。请重新加载界面。');
+    });
+    await showConnection();
   }
 
   async function connect(): Promise<{ ok: boolean; error?: string }> {
@@ -286,6 +303,14 @@ else {
   }
 
   function installIpc() {
+    const fromApp = (event: Electron.IpcMainEvent) => window && event.sender === window.webContents &&
+      event.senderFrame === window.webContents.mainFrame && isEndpointDocument(event.senderFrame.url, preferences.endpoint);
+    ipcMain.on(DESKTOP_IPC.sharedTextureImported, (event, id, result) => {
+      if (fromApp(event) && typeof id === 'number') textures?.rendererImported(id, result);
+    });
+    ipcMain.on(DESKTOP_IPC.sharedTextureReleased, (event, id) => {
+      if (fromApp(event) && typeof id === 'number') textures?.rendererReleased(id);
+    });
     const handle = (channel: string, callback: (...args: any[]) => unknown) => ipcMain.handle(channel, (event, ...args) => { assertSender(event); return callback(...args); });
     handle('desktop:whale-config', prefs => whale.configure(prefs));
     handle('desktop:whale-input', (id, action, busy) => whale.updateInput(id, action, busy));
@@ -304,30 +329,6 @@ else {
       await preferencesFile.save(preferences);
       return state;
     });
-    handle('desktop:computer-state', () => computer.permissions());
-    handle('desktop:computer-enabled', async value => {
-      if (typeof value !== 'boolean') throw new Error('电脑操作开关值无效。');
-      const revision = ++computerSettingRevision;
-      if (!value) await computer.setEnabled(false);
-      if (revision !== computerSettingRevision) return computer.state;
-      preferences.computerEnabled = value;
-      await preferencesFile.save(preferences);
-      if (revision !== computerSettingRevision) return computer.state;
-      const state = value ? await computer.setEnabled(true) : computer.state;
-      if (value && !state.enabled && state.error && revision === computerSettingRevision && window && !window.isDestroyed()) {
-        const permissionsMissing = process.platform === 'darwin' && (!state.permissions.accessibility || !state.permissions.screenRecording);
-        void dialog.showMessageBox(window, { type: 'warning', title: '电脑操作未开启', message: '电脑操作未能启动', detail: `DSH Desktop ${app.getVersion()}\n${state.error}` + (permissionsMissing ? '\n\n如果旧条目无法恢复，可选择“重置 DSH 旧授权”。这只清除 DSH 的辅助功能和录屏授权，之后需要在系统设置中重新授权当前 App。' : ''),
-          buttons: permissionsMissing ? ['打开系统设置', '重置 DSH 旧授权', '关闭'] : ['关闭'], cancelId: permissionsMissing ? 2 : 0, noLink: true,
-        }).then(async ({ response }) => {
-          if (!permissionsMissing || response === 2) return;
-          if (response === 1) await resetDshComputerPermissions();
-          if (response === 0 || response === 1) await shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${response === 1 || !state.permissions.accessibility ? 'Privacy_Accessibility' : 'Privacy_ScreenCapture'}`);
-        }).catch(error => { dialog.showErrorBox('无法恢复电脑操作权限', String(error)); });
-      }
-      return state;
-    });
-    handle('desktop:computer-stop', () => computer.stop());
-    handle('desktop:computer-preview', () => computerPreview?.show());
     handle('desktop:update-state', () => updates.state);
     handle('desktop:update-schedule', value => updates.setSchedule(value));
     handle('desktop:update-check', () => updates.check());
@@ -388,24 +389,13 @@ else {
     preferencesFile = new PreferencesFile(app.getPath('userData'));
     try { preferences = await preferencesFile.load(); }
     catch { connectionError = '已有桌面配置无法读取，原文件已保留。'; }
-    computer = new DesktopComputerUse(new CuaComputerDriver({ runtimeRoot: app.isPackaged ? join(process.resourcesPath, 'runtime') : join(app.getAppPath(), '.runtime'), hostBundleId: 'io.dsh.desktop' }), state => {
-      if (window && !window.isDestroyed()) window.webContents.send('desktop:computer-state', state);
-      computerPreview?.update(state);
-    });
-    computerPreview = new ComputerPreviewWindow(computer, app.getAppPath(), () => { window?.show(); window?.focus(); });
-    computer.setStopShortcutAvailable(globalShortcut.register('CommandOrControl+Alt+Shift+Escape', stopComputer));
-    void computer.setEnabled(preferences.computerEnabled, false);
-    powerMonitor.on('lock-screen', stopComputer);
-    powerMonitor.on('suspend', stopComputer);
     whale = new WhaleCompanion(() => window, restoreWindow);
     runtime = new DesktopRuntime({
-      runtimeRoot: app.isPackaged ? join(process.resourcesPath, 'runtime') : join(app.getAppPath(), '.runtime'),
-      entry: join(app.isPackaged ? join(process.resourcesPath, 'runtime') : join(app.getAppPath(), '.runtime'), 'app/index.ts'),
+      runtimeRoot, textures: textures?.channel,
+      entry: join(runtimeRoot, 'app/index.ts'),
       home: join(app.getPath('userData'), 'core'),
       configHome: resolve(process.env.DSH_DESKTOP_CONFIG_HOME ?? process.env.DSH_HOME ?? join(app.getPath('home'), '.dsh')),
       cwd: app.getPath('home'),
-      computerRequest: (request, signal) => computer.request(request, signal),
-      computerStop: () => computer.stop(),
       simNotice: (id, kind) => whale.notice(id, kind),
       taskEvent: event => taskNotifications.receive(event),
       remoteState: state => remoteAccess?.update(state),
@@ -415,7 +405,15 @@ else {
         const result = await dialog.showOpenDialog(window, { title: '选择工作区', buttonLabel: '选择工作区', properties: ['openDirectory', 'createDirectory'] });
         return result.canceled ? null : result.filePaths[0] ?? null;
       },
-      onExit: () => { whale.close(); if (!quitting) taskNotifications.receive({ kind: 'runtime-interrupted' }); connected = false; remoteAccess?.update({ status: 'error', error: 'DSH 核心已退出，远程连接已断开。' }); browserUse?.disconnected(); if (!quitting) void showConnection('DSH 核心已退出，请重新启动。'); },
+      onExit: (code, signal) => {
+        if (!quitting) recovery?.record('core-exit', code, signal);
+        whale.close();
+        if (!quitting) taskNotifications.receive({ kind: 'runtime-interrupted' });
+        connected = false;
+        remoteAccess?.update({ status: 'error', error: 'DSH 核心已退出，远程连接已断开。' });
+        browserUse?.disconnected();
+        if (!quitting) void showConnection('DSH 核心已退出，请重新启动。');
+      },
     });
     browserUse = new DesktopBrowserUse(config => runtime.configureBrowserUse(config), state => {
       if (window && !window.isDestroyed()) window.webContents.send('desktop:browser-use-state', state);
@@ -445,6 +443,7 @@ else {
     await connect();
     updates.start();
   }).catch(() => {
+    recovery?.record('startup-failed');
     console.error('DSH Desktop 无法启动。请检查应用资源和配置目录。');
     app.quit();
   });
@@ -455,12 +454,10 @@ else {
     quitting = true;
     whale?.close();
     taskNotifications?.dispose();
-    globalShortcut.unregisterAll();
     updates?.stop();
     remoteAccess?.stop();
     remoteTray?.destroy();
-    computerPreview?.dispose();
     clearTimeout(saveTimer);
-    void savePreferences().then(async () => { await computer?.setEnabled(false).catch(() => {}); browser?.clear(); window?.destroy(); await runtime?.stop(); }).finally(() => app.quit());
+    void savePreferences().then(async () => { browser?.clear(); window?.destroy(); await runtime?.stop(); await textures?.dispose(); }).finally(() => app.quit());
   });
 }

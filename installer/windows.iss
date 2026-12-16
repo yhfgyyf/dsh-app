@@ -42,6 +42,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; Old desktop adapters are absent from the new payload. An overlay install would leave them behind.
+Type: files; Name: "{app}\resources\runtime\app\computer-use.ts"
+Type: files; Name: "{app}\resources\runtime\node_modules\dsh-desktop-surface\computer-use.ts"
+Type: files; Name: "{app}\resources\runtime\node_modules\dsh-desktop-surface\computer-use.js"
+Type: filesandordirs; Name: "{app}\resources\runtime\computer-use"; Check: BundledLegacyComputerUse
+
 [Files]
 Source: "{#SourceDir}\{#NodePath}"; DestDir: "{app}\resources\runtime\bin"; Flags: ignoreversion; Check: InstallNode
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\{#NodePath}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -54,6 +61,17 @@ Name: "{autodesktop}\DSH Desktop"; Filename: "{app}\DSH Desktop.exe"; AppUserMod
 Filename: "{app}\DSH Desktop.exe"; Description: "{cm:LaunchProgram,DSH Desktop}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+function BundledLegacyComputerUse: Boolean;
+var
+  Manifest: String;
+begin
+  { Match the private Desktop SDK manifest for trycua 0.25.0. Leave unrecognized directories alone. }
+  Manifest := ExpandConstant('{app}\resources\runtime\computer-use\package.json');
+  Result := FileExists(Manifest);
+  if Result then
+    Result := CompareText(GetSHA256OfFile(Manifest), '163d34bb112b357828f4a489d977e413e2bbbe5d5577bec18baa33436b2a76ec') = 0;
+end;
+
 function InstallNode: Boolean;
 var
   Path: String;

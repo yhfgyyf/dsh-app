@@ -26,6 +26,10 @@ async function openSettings(page) {
   if (await dialog.isVisible()) return dialog;
   const avatar = page.getByRole('button', { name: '账号菜单' });
   await avatar.waitFor();
+  // The startup coordinator can close an already open settings modal on first load and reload.
+  const welcome = page.getByRole('dialog', { name: '开始使用' });
+  await welcome.waitFor({ timeout: 1600 }).catch(() => {});
+  if (await welcome.isVisible()) await welcome.getByRole('button', { name: '关闭', exact: true }).click();
   const top = () => page.locator('#root').evaluate(root => root.getBoundingClientRect().top);
   const before = await top();
   await avatar.click();

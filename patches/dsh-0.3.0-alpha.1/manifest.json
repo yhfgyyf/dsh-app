@@ -1,7 +1,7 @@
 {
   "dsh": "0.3.0-alpha.1",
   "piAi": "1.9.0",
-  "patchSha256": "785af935f3a66d867b5517be9fcb253e911b2f8a26c50cdccdb2e4419a436a2a",
+  "patchSha256": "9f7d92f07804868eb0cf67fa70e5e02435976638e935b6f91675c1902f9cadc5",
   "officialPersistence": {
     "path": "@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
     "sha256": "062bedf05da1c2963f1549e2dcdff875cee774e92aeef1493078df1309a3ff05"
@@ -116,6 +116,11 @@
       "path": "@earendil-works/pi-ai/dist/api/openai-completions.js",
       "before": "528d9347477e0362545abf35a84a59bb8f5e74d3627011564f77b67f28c12a1c",
       "after": "d97595cbf75b86bce52b2c11d345b0440b0b09c0a103d78e85c1ab107c3f3759"
+    },
+    {
+      "path": "@deepseek-ai/dsh-host-directory-picker-auto/lib/index.js",
+      "before": "abd6a71fd3ea7588f3442ddfe25bdf1a7c1044cd8be8d03d219ca02bc235c3e3",
+      "after": "8c4a11de68a7fc1af248a40d0d473202322998058b15e68b8d4161a39251017f"
     }
   ]
 }

@@ -1,0 +1,75 @@
+// Real Desktop Host, renderer and IPC. Substitute only the native dialog response.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { join, resolve } = require('node:path');
+const { _electron } = require('../.runtime/node_modules/playwright-core');
+
+const root = resolve(__dirname, '..');
+fs.mkdirSync(join(root, '.test-data'), { recursive: true });
+const home = fs.mkdtempSync(join(root, '.test-data/workspace-picker-'));
+const config = join(home, 'config');
+const existing = join(home, '已有 项目'), created = join(home, '新建 项目');
+fs.mkdirSync(existing);
+
+async function run(restart) {
+  const client = await _electron.launch({
+    executablePath: require('electron'), args: [root, '--lang=zh-CN', '--use-mock-keychain', '--mute-audio'],
+    env: { ...process.env, DSH_DESKTOP_DATA_DIR: join(home, 'data'), DSH_HOME: config,
+      DSH_DESKTOP_CONFIG_HOME: config, DSH_TELEMETRY_DISABLED: '1' },
+  });
+  try {
+    const page = await client.firstWindow();
+    page.setDefaultTimeout(12000);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const add = button('添加工作区');
+    const pick = button('选择工作区');
+    const item = page.getByRole('menuitem', { name: /添加工作区/ });
+    const row = name => page.getByRole('treeitem', { name, exact: true });
+    await pick.waitFor({ timeout: 35000 });
+    assert.equal(await page.evaluate(() => globalThis.__DSH_DIRECTORY_PICKER_BACKEND__?.kind), 'native');
+    await add.waitFor();
+    const intro = page.getByRole('dialog', { name: '开始使用' });
+    await intro.waitFor({ timeout: 1200 }).catch(() => {});
+    if (await intro.isVisible()) await intro.getByRole('button', { name: '关闭', exact: true }).click();
+    assert.equal(await add.count(), 1);
+    await pick.click();
+    await item.waitFor();
+    assert.equal(await item.count(), 1);
+    if (restart) {
+      await page.keyboard.press('Escape');
+      for (const name of ['已有 项目', '新建 项目']) await row(name).waitFor();
+      console.log('Restart retained both workspaces and both entry points.');
+      return;
+    }
+    await client.evaluate(({ dialog }, { existing, created }) => {
+      const fs = process.getBuiltinModule('fs');
+      globalThis.pickerCalls = [];
+      dialog.showOpenDialog = async (owner, options) => {
+        const n = globalThis.pickerCalls.push([!!owner, options.properties]);
+        if (n === 3) fs.mkdirSync(created);
+        return { canceled: n === 1, filePaths: n === 1 ? [] : [n === 2 ? existing : created] };
+      };
+    }, { existing, created });
+    const calls = () => client.evaluate(() => globalThis.pickerCalls);
+    await item.click();
+    await item.waitFor({ state: 'hidden' });
+    await add.click();
+    await row('已有 项目').waitFor();
+    await pick.click();
+    await item.click();
+    await row('新建 项目').waitFor();
+    assert.deepEqual(await calls(), Array(3).fill([true, ['openDirectory', 'createDirectory']]));
+    assert.ok(fs.statSync(created).isDirectory());
+    console.log('Native picker IPC, cancel, existing and new folder passed.');
+  } finally {
+    await client.close();
+  }
+}
+
+(async () => {
+  await run(false);
+  await run(true);
+  const profile = join(home, 'data/core/profiles/desktop');
+  assert.deepEqual(JSON.parse(fs.readFileSync(join(profile, 'local-plugins/package.json'))), { private: true });
+  assert.ok(!fs.existsSync(join(profile, 'node_modules/dsh-desktop-workspace-picker')));
+})().catch(error => { console.error(error); process.exitCode = 1; });

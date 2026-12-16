@@ -123,8 +123,8 @@ async function run(event) {
   assert.equal((await state()).enabled, restore ? 'true' : 'false');
   assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).closest('[role="dialog"]') !== null`), true);
   assert.equal(await js("document.querySelector('.desktop-titlebar [aria-label=\"浏览器操作\"]') === null"), true);
-  assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).className`), 'desktop-computer-switch');
-  report.checks.push(restore ? 'A new app/core process restores the enabled preference' : 'Settings contains Browser Use with the Computer Use switch style and defaults off');
+  assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).className`), 'desktop-browser-use-switch');
+  report.checks.push(restore ? 'A new app/core process restores the enabled preference' : 'Settings contains Browser Use and defaults off');
   for (const invalid of [{ ...event, sender: {} }, { ...event, senderFrame: { url: 'https://untrusted.invalid/' } }]) {
     await assert.rejects(Promise.resolve().then(() => handlers.get('desktop:browser-use-enabled')(invalid, true)));
     await assert.rejects(Promise.resolve().then(() => handlers.get('desktop:browser-use-token')(invalid, 'fixture-rejected-extension-token')));

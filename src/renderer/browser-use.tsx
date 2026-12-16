@@ -43,11 +43,11 @@ export function BrowserUseSettings() {
   const busy = pending || state.phase === 'starting' || state.phase === 'stopping';
   const attach = state.mode === 'attach';
   return <div className="desktop-browser-use-settings">
-    <div className="desktop-computer-controls">
+    <div className="desktop-browser-use-controls">
       <span>浏览器操作（Browser Use）</span>
       <div className="desktop-browser-use-actions">
         {!attach && <button type="button" className="desktop-browser-use-connect" aria-expanded={editing} disabled={busy} onClick={() => { setToken(''); setError(''); setEditing(!editing); }}>自动连接</button>}
-        <button type="button" className="desktop-computer-switch" role="switch" aria-label="浏览器操作" aria-checked={state.enabled} aria-busy={busy} disabled={busy} onClick={() => { void toggle(); }}><span /></button>
+        <button type="button" className="desktop-browser-use-switch" role="switch" aria-label="浏览器操作" aria-checked={state.enabled} aria-busy={busy} disabled={busy} onClick={() => { void toggle(); }}><span /></button>
       </div>
     </div>
     {attach && <p className="desktop-browser-use-note">本机浏览器接管（CDP {state.cdpEndpoint}）。先从应用菜单启动“龙芯浏览器（DSH 接管）”，再开启此开关。沿用已有登录状态，无需扩展；同一时间由一个会话使用浏览器。</p>}

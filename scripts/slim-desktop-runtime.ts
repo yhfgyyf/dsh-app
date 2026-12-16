@@ -18,6 +18,10 @@ export async function slimDesktopRuntime(runtime: string, platform: 'darwin' | '
   await discoverNative();
 
   if (platform === 'darwin') {
+    const helpers = join(modules, '@deepseek-ai/dsh-cua-macos/native/bin');
+    for (const target of await readdir(helpers)) {
+      if (target !== 'darwin-' + arch) await rm(join(helpers, target), { recursive: true });
+    }
     const bins = join(runtime, 'dependencies/python/bin');
     const interpreter = await readFile(join(bins, 'python3.12'));
     for (const alias of ['python', 'python3']) {

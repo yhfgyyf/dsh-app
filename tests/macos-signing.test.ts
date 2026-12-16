@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { developerIdentity } from '../scripts/macos-signing.ts';
 import { verifyMacSigningContinuity } from '../src/main/macos-signature.ts';
-import { resetDshComputerPermissions } from '../src/main/macos-privacy.ts';
 
 const fingerprint = 'A'.repeat(40);
 const name = 'Developer ID Application: Fixture (ABCDE12345)';
@@ -32,13 +31,4 @@ test('updates enforce the installed Developer ID requirement and reject an ident
 test('legacy ad-hoc migration is identified without pretending its old grants transfer', async () => {
   const result = await verifyMacSigningContinuity('/current.app', '/next.app', async () => ({ stdout: '# designated => cdhash H"012345"\n', stderr: 'Signature=adhoc\n' }));
   assert.equal(result.status, 'legacy-migration');
-});
-
-test('explicit privacy recovery resets only DSH and stops on a system error', async () => {
-  const calls: string[][] = [];
-  await resetDshComputerPermissions(async (command, args) => { assert.equal(command, '/usr/bin/tccutil'); calls.push(args); });
-  assert.deepEqual(calls, [['reset', 'Accessibility', 'io.dsh.desktop'], ['reset', 'ScreenCapture', 'io.dsh.desktop']]);
-  let count = 0;
-  await assert.rejects(resetDshComputerPermissions(async () => { count++; throw new Error('fixture failure'); }), /fixture failure/);
-  assert.equal(count, 1);
 });

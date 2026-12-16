@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@deepseek-ai/dsh": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-browser-use": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-store": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-alpha.1",
-    "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp": "0.3.0-alpha.1"
+    "@deepseek-ai/dsh": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-browser-use": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp": "0.3.0-rc.2"
   },
   "overrides": {
     "@earendil-works/pi-ai": "1.9.0",

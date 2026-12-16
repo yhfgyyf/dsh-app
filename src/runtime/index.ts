@@ -10,7 +10,7 @@ import type { LocalRemoteAction, RemoteRuntimeState } from '../shared/remote-acc
 import type { RemoteCredentials } from '../shared/remote-access.ts';
 import { createCollabBroker } from './collab-transport.ts';
 import { createBrowserUseController } from './browser-use.ts';
-import { prepareLegacySettings, migrateProgressiveOverride, migrateRuntimePluginNames, migrateRetiredScheduleBundle } from './legacy-settings.ts';
+import { prepareLegacySettings, migrateProgressiveOverride, migrateRuntimePluginNames, migrateRetiredScheduleBundle, migrateSpeechOverlay } from './legacy-settings.ts';
 import { desktopIndexInjections } from './index-injections.ts';
 import { installTaskNotifications } from './task-notifications.ts';
 import type { TaskEvent } from '../shared/task-notifications.ts';
@@ -107,6 +107,9 @@ try {
   // Official 0.1.7 imports legacy settings into each profile's configuration.
   // Keep the CLI's source document available for its own independent migration.
   await prepareLegacySettings(process.env.DSH_HOME, stateHome, require('yaml'));
+  if (process.platform === 'linux' && process.arch === 'loong64') {
+    await migrateSpeechOverlay(stateHome, require('yaml')).catch(() => console.warn('语音输入配置迁移失败，保留原有设置。'));
+  }
   const { parseEntryYaml, stringifyEntryYaml } = await load('@deepseek-ai/cordis-plugin-include');
   await migrateProgressiveOverride(stateHome, {
     parse: parseEntryYaml,
@@ -154,6 +157,10 @@ try {
     ctx.provide('profileContext', profileContext);
     ctx.provide('appReady', appReady);
     ctx.provide('desktopCollabBroker', createCollabBroker(() => collaborationCredentials));
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      ctx.provide('desktopFrameReceiver', { path: join(runtimeRoot, 'lib/native', process.platform + '-' + process.arch, 'frame-forwarding.node') });
+      await ctx.plugin(await import(pathToFileURL(join(runtimeRoot, 'app', 'shared-texture.js')).href));
+    }
     await ctx.plugin(PluginPackages, { resolution });
   });
   const connection = context.get('connection');

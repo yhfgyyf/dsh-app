@@ -71,18 +71,13 @@ html[data-dsh-desktop] :focus-visible { outline: 2px solid var(--dsw-alias-label
 .desktop-artifact-previews button:focus-visible, .desktop-file-image:focus-visible { outline: 2px solid var(--dsw-alias-label-primary); outline-offset: 3px; }
 .desktop-file-image { display: inline-block; max-width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
 /* Desktop control remains reachable while another application has focus. */
-.desktop-computer { display: flex; align-items: center; gap: 6px; position: relative; }
-.desktop-computer summary { list-style: none; cursor: pointer; }
-.desktop-computer summary::-webkit-details-marker { display: none; }
-.desktop-computer details:not([open]) .desktop-computer-popover { display: none; }
-.desktop-computer-popover { position: absolute; top: 36px; right: 0; width: 220px; max-width: calc(100vw - 32px); padding: 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 32px #0003; z-index: 1000; }
-.desktop-computer-controls { display: flex; align-items: center; justify-content: space-between; gap: 24px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.6; }
-.desktop-computer-controls .desktop-computer-switch { display: inline-flex; align-items: center; flex: 0 0 34px; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 12px; background: #777; cursor: pointer; }
-.desktop-computer-switch span { width: 16px; height: 16px; border-radius: 50%; background: white; transition: transform .15s; }
-.desktop-computer-switch[aria-checked="true"] { background: #198754; }
-.desktop-computer-switch[aria-checked="true"] span { transform: translateX(14px); }
-.desktop-computer-switch:disabled { cursor: progress; opacity: .6; }
-.desktop-computer-switch:focus-visible { outline: 2px solid var(--dsw-alias-label-primary); outline-offset: 3px; }
+.desktop-browser-use-controls { display: flex; align-items: center; justify-content: space-between; gap: 24px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.6; }
+.desktop-browser-use-controls .desktop-browser-use-switch { display: inline-flex; align-items: center; flex: 0 0 34px; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 12px; background: #777; cursor: pointer; }
+.desktop-browser-use-switch span { width: 16px; height: 16px; border-radius: 50%; background: white; transition: transform .15s; }
+.desktop-browser-use-switch[aria-checked="true"] { background: #198754; }
+.desktop-browser-use-switch[aria-checked="true"] span { transform: translateX(14px); }
+.desktop-browser-use-switch:disabled { cursor: progress; opacity: .6; }
+.desktop-browser-use-switch:focus-visible { outline: 2px solid var(--dsw-alias-label-primary); outline-offset: 3px; }
 .desktop-browser-use-settings { margin-top: 16px; }
 .desktop-browser-use-note { margin: 6px 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .desktop-browser-use-actions { display: flex; align-items: center; gap: 14px; }
@@ -95,7 +90,6 @@ html[data-dsh-desktop] :focus-visible { outline: 2px solid var(--dsw-alias-label
 .desktop-browser-use-credential-actions { display: flex; gap: 8px; }
 .desktop-browser-use-credential-actions button { padding: 4px 12px; border: 1px solid #8886; border-radius: 5px; color: inherit; background: transparent; cursor: pointer; }
 .desktop-browser-use-actions button:disabled, .desktop-browser-use-credential-actions button:disabled { opacity: .5; cursor: default; }
-.desktop-titlebar .desktop-computer-stop { color: #e34c4c; font-size: 12px; }
 
 .desktop-remote-panel { display: grid; gap: 16px; }
 .desktop-remote-panel p { margin: 0; }

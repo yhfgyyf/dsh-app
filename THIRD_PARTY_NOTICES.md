@@ -43,17 +43,9 @@ Plugin installation includes pnpm 11.7.0 (MIT), isolated under
 license and bundled dependency notices accompany the package. The exact package
 and integrity hash are pinned in `runtime/pnpm/package-lock.json`.
 
-Computer use includes Cua Driver and its Node SDK 0.25.0 (MIT), pinned to
-`trycua/cua` commit `45d78fedcf2c7033ba33f10dd30f8af8ba31ec3f`.
-Its native Node bridge is derived from UniFFI Bindgen React Native 0.31.0-3
-(MPL-2.0), as are the bundled `@ubjs/core` and `@ubjs/node` runtimes.
-The original bridge notice is retained in its platform package. License texts
-are included under `runtime/computer-use/licenses` in the application resources.
-Corresponding source and the deterministic bridge build transformations are
-available in the [Cua release source](https://github.com/trycua/cua/tree/cua-driver-rs-v0.25.0)
-and [UniFFI source](https://github.com/jhugman/uniffi-bindgen-react-native).
-Driver archives are verified against the SHA-256 pins in
-`runtime/computer-use/driver.json`; npm packages use the accompanying lockfile.
+Computer Use uses DeepSeek Harness 0.3.0-rc.2 providers and desktop shared
+texture components from [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.2).
+The MIT license is included in `runtime/app/LICENSE-harness-desktop`.
 
 ## DSH Remote
 

@@ -96,6 +96,10 @@
       name: '@deepseek-ai/dsh-session-turn-outline'
     - id: directory-picker
       name: './directory-picker.ts'
+    # Keep Electron's single owned dialog. Auto supplies the official client flows.
+    - id: directory-picker-auto
+      name: '@deepseek-ai/dsh-host-directory-picker-auto'
+      inject: [directoryPicker]
     - id: directory-picker-ui
       name: '@deepseek-ai/dsh-client-ui-directory-picker-native'
     - id: plugin-inventory
@@ -343,8 +347,6 @@
       name: dsh-audit-mode
     - id: progressive-tools
       name: dsh-progressive-tools
-    - id: desktop-computer-use
-      name: './computer-use.ts'
     - id: desktop-plugin-marketplace
       name: './plugin-marketplace.ts'
     - id: desktop-plugin-security

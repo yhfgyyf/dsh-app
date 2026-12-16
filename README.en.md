@@ -8,6 +8,15 @@ An independent DeepSeek Harness desktop application for **macOS Apple Silicon**,
 
 The app bundles Node.js and the DSH core, with its own Electron main process, React entry point, and Cordis composition. There is no need to start DSH Web beforehand. Sessions, models, tools, approvals, and attachments use DSH's core services and functional components.
 
+## Computer Use on Kylin LoongArch64 · 0.1.67 preview
+
+[Download the Kylin V10 SP1 2403 ABI1 installer and SHA-256 checksum](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.67)
+
+- Enable Computer Use in the built-in plugin list. The Kylin X11 adapter uses the DSH consent UI and targets open, focused windows. Keep the selected window fully visible. Input requires enabling system mouse and keyboard requests and confirming the session. Text entry briefly uses the text clipboard.
+- Start DSH from UKUI on X11 with XTEST, libXtst and GTK 3. Wayland, background input, live preview and animations are unavailable. DSH's default workspace sandbox needs a working bubblewrap or Landlock backend.
+- You can now save the SenseVoice provider and language in older profiles with the optional voice input bundle enabled. Existing plugins and personal settings are preserved.
+- Install `dsh-read-aloud-local-0.3.2-rc.2.tgz` separately. Disable the stock Read Aloud bundle if active before enabling Read Aloud (Local). Download the bilingual Matcha model on first use or reuse a verified copy.
+
 ## Kylin 0.1.61 preview for LoongArch64
 
 [Download the Kylin V10 SP1 2403 ABI1 installer and SHA-256 checksum](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.61) · [Windows x64 0.1.58 preview](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.58)
@@ -151,7 +160,7 @@ Download the package for your platform from [GitHub Releases](https://github.com
 | --- | --- | --- |
 | macOS 13+ Apple Silicon | `DSH-Desktop-*-macOS-arm64.zip` | Extract the ZIP and move `DSH Desktop.app` to your Applications folder |
 | Windows 10/11 x64 | `DSH-Desktop-*-Windows-x64-Setup.exe` | Run the installer; it installs for the current user by default, without administrator privileges |
-| Kylin V10 SP1 2403 / LoongArch64 old ABI | `DSH-Desktop-0.1.61-Kylin-V10-loongarch64.deb` | Follow the [Kylin installation steps](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.61) |
+| Kylin V10 SP1 2403 / LoongArch64 ABI1 | `DSH-Desktop-0.1.67-Kylin-V10-loongarch64.deb` | Follow the [Kylin installation steps](https://github.com/yhfgyyf/dsh-app/releases/tag/v0.1.67) |
 
 Open the app, configure your provider and API key in **Settings → Models**, select a workspace, and create a session. Existing DSH users can reuse their configuration in `~/.dsh`, or `%USERPROFILE%\.dsh` on Windows. Node.js and DSH are included in the package and do not require a separate installation.
 
@@ -179,7 +188,7 @@ Update downloads use the system proxy. Failed installations can be retried using
 - Select text in chat or the right sidebar and right-click to copy it. Editable fields also offer cut, paste, undo, and select all.
 - Open locally uses the system's default application for the current sidebar file. Its menu offers another application, reveal in folder, and file or folder pickers. Without a current file, it opens a file picker; opening the workspace folder remains a separate menu item.
 
-Desktop `0.1.61` bundles DSH `0.3.0-alpha.1`, Auto Router `0.2.4`, Audit `0.6.1`, and Progressive Tools `0.3.2`. TUI `0.2.0` is used for compatibility testing across the three interfaces and is installed separately into DSH's TUI profile. Exact Git commits are pinned in the [dependency manifest](runtime/dependencies.json).
+Desktop `0.1.67` bundles DSH `0.3.0-rc.2`, Auto Router `0.2.4`, Audit `0.6.1`, and Progressive Tools `0.3.2`. TUI `0.2.0` is used for compatibility testing across the three interfaces and is installed separately into DSH's TUI profile. Exact Git commits are pinned in the [dependency manifest](runtime/dependencies.json).
 
 Some features depend on your model or external tools. MP4 attachments require a provider that supports `video_url`. Audit's Codex and Claude Code backends require their respective CLIs; a DSH model backend can also be configured. The installer does not include model accounts, API keys, or these external CLIs.
 
@@ -201,25 +210,13 @@ Install the archive through Settings → Plugin marketplace → Add manually, th
 
 ## Computer use (macOS and Windows)
 
-Enable Computer use in Settings or through the title-bar monitor icon. The app checks and requests system permissions; the switch shows on only after permissions are available and startup succeeds. Enabling it authorizes computer use without a separate prompt for each task. This switch is independent of file and command approvals. Turning it off stops input immediately; the model cannot enable it.
+Open **Plugins → Built-in plugin settings** to enable [DSH 0.3.0-rc.2 Computer Use](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2), manage app permissions, and configure live previews and animations. The previous settings switch and title-bar icon have been removed. Previous grants do not transfer.
 
-Selecting a window opens live picture-in-picture. You can hide it, reopen it from the Computer use menu, or click Stop now at any time. It does not steal keyboard focus and closes when the task ends. Window actions return a fresh screenshot and observation ID by default so the model can check the result. When creating desktop application files, the model checks existing windows, preserves open documents, and opens the saved result to inspect its view, colors, and framing.
-
-Coordinates use 0–1 relative values across the complete screenshot, including the title bar. Picture-in-picture captures do not change the action screenshot's coordinate scale. Moving or resizing a window invalidates old coordinates and requires another observation. Action results distinguish input delivery from the subsequent observation; the actual outcome still needs to be checked against the task.
-
-On macOS, foreground keyboard input can first target an editor with coordinates. Foreground clicks synchronize the physical pointer while enforcing the target window, preventing shortcuts from following an old pointer position when the window is reactivated. Subsequent shortcuts and typing omit coordinates and control targets to preserve the selection. Long text input stops if focus leaves the target window. The `type_text` tool's `method="paste"` writes and reads back the clipboard before sending the paste shortcut to the specified window. After an input error, observe the actual content before retrying; do not resend text based only on a character count.
-
-The global stop shortcut is `Command + Option + Shift + Escape` on macOS and `Ctrl + Alt + Shift + Escape` on Windows.
-
-macOS requires Accessibility and Screen Recording permissions for DSH Desktop. The current macOS test package uses ad-hoc signing, so an upgrade may require new authorization. If System Settings shows permission enabled but the app cannot enable Computer use, or macOS reports a signature mismatch, follow [permission checks and recovery after an upgrade](docs/TESTING.md#macos-upgrade-permissions). Restarting or passing signature verification does not by itself prove that previous permissions remain valid.
-
-Distribution with stable permission identity across updates requires Developer ID signing from a fixed developer team and Apple notarization. See [signing, permission migration, and build commands](docs/MACOS-SIGNING.md).
-
-Screenshots require an image-capable model, such as `deepseek-v4-flash-vision-exp`; text-only models can use window accessibility trees. Tools support finding applications and windows, screenshots, clicks, typing, keyboard shortcuts, scrolling, and dragging. One session owns the desktop at a time, with release on completion, cancellation, screen lock, or App exit. Windows requires an interactive logged-in desktop; the lock screen and UAC secure desktop are unavailable. Full-desktop capture currently targets the primary display; other displays can be observed through individual application windows.
+On macOS, follow the plugin prompts to grant Accessibility and Screen Recording to **DSH Computer Use.app**. Requests for the system mouse and keyboard are off by default. Browser Use remains independent in General settings. The upstream providers support macOS and Windows only. Kylin hides this plugin.
 
 ## Build from source
 
-The current `main` source is Desktop `0.1.61` with DSH `0.3.0-alpha.1`. The standard commands below build the macOS/Windows app. Kylin requires a separate old-ABI environment; see the [Kylin speech overlay](patches/loongarch-speech/README.md) for its offline speech build and pinned sources, and use the release installation guide for the `.deb`.
+This branch builds Desktop `0.1.67` with DSH `0.3.0-rc.2`. The standard commands below build the macOS/Windows app. Kylin requires a separate old-ABI environment; see the [Kylin speech overlay](patches/loongarch-speech/README.md) for its offline speech build and pinned sources, and use the release installation guide for the `.deb`.
 
 Install Git, Node.js **24.22.3**, and npm, then run:
 

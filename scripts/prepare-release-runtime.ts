@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { verifyAppCastHelper } from '../vendor/harness-desktop/apps/desktop/scripts/verify-app-cast-helper.ts';
+import { verifyWindowsCuaHelper } from '../vendor/harness-desktop/apps/desktop/scripts/verify-windows-cua-helper.ts';
+import { verifySharedTextureAddons } from '../vendor/harness-desktop/apps/desktop/scripts/verify-shared-texture.mjs';
 
 /** Remove the build-only collaboration fixture from the private runtime. */
 export async function prepareReleaseRuntime(runtime: string) {
@@ -13,6 +16,14 @@ export async function prepareReleaseRuntime(runtime: string) {
   if (manifest.dependencies?.['dsh-p2p-collab']) {
     delete manifest.dependencies['dsh-p2p-collab'];
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+  }
+  if (manifest.dependencies?.['@deepseek-ai/dsh-web-app'] && (process.platform === 'darwin' || process.platform === 'win32')) {
+    if (process.platform === 'win32') {
+      const kit = JSON.parse(await readFile(join(runtime, 'node_modules/@deepseek-ai/libreoffice-kit/package.json'), 'utf8'));
+      verifyWindowsCuaHelper(runtime, 'x64');
+      verifyAppCastHelper(runtime, 'x64', kit.version);
+    }
+    await verifySharedTextureAddons(runtime, { platform: process.platform, arch: process.arch });
   }
   const pluginRoot = join(runtime, 'local-plugins');
   await mkdir(pluginRoot, { recursive: true });
