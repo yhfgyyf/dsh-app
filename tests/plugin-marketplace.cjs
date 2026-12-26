@@ -111,9 +111,14 @@ async function run(host) {
     assert.equal(existsSync(join(profile, 'node_modules', registry.name)), false);
     assert.equal(packageCommands().some(command => command.args.includes('add')), false, 'pnpm add ran before explicit consent');
   };
-  await js(`Array.from(document.querySelectorAll('button')).find(b=>['继续','Continue'].includes(b.textContent))?.click()`);
-  await sleep(400);
-  await js(`Array.from(document.querySelectorAll('button')).find(b=>['稍后配置','Configure later'].includes(b.textContent))?.click()`);
+  // Wait for the initial session to settle before opening Settings. Startup
+  // navigation can otherwise close both Settings and the nested review dialog.
+  await until(() => js(`(() => {
+    const next = Array.from(document.querySelectorAll('button')).find(b => ['继续','Continue','稍后配置','Configure later'].includes(b.textContent.trim()));
+    if (next) { if (!next.disabled) next.click(); return false; }
+    return document.getElementById('root')?.inert === false && !!document.querySelector('[data-conversation-content][data-conversation-session]:not([data-conversation-session=""]) [contenteditable="true"][data-phase="plain"]');
+  })()`), 'Onboarding did not finish');
+  await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
   assert.equal(installed(), false);
   assert.equal(existsSync(join(profile, 'node_modules', registry.name)), false);
   assert.equal(existsSync(join(root, '.runtime/node_modules', registry.name)), false);

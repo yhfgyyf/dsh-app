@@ -83,6 +83,9 @@ async function run(event) {
   assert.deepEqual(resourceURL, { protocol: 'dsh-resource:', hostname: 'file', pathname: '/session/fixture/sample.txt' });
   report.checks.push('Renderer URL parsing retains the file resource provider hostname, including older Chromium');
   const window = BrowserWindow.fromWebContents(host);
+  // An occluded test window otherwise pauses the frame loop that measures the
+  // native browser. Keep the actual visibility and overlay checks in production.
+  window.webContents.setBackgroundThrottling(false);
   window.setSize(980, 720);
   const invoke = (channel, ...args) => handlers.get('desktop:' + channel)({ sender: host, senderFrame: host.mainFrame }, ...args);
   const url = `http://127.0.0.1:${server.address().port}/`;
