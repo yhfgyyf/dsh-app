@@ -55,6 +55,7 @@ ipcMain.handle = (channel, listener) => {
 };
 async function run(event) {
   const host = event.sender;
+  host.setBackgroundThrottling(false);
   if (restore) BrowserWindow.fromWebContents(host).setContentSize(900, 600);
   const js = code => host.executeJavaScript(code, true);
   const finishOnboarding = () => until(() => js(`(() => {
@@ -65,15 +66,15 @@ async function run(event) {
       return false;
     }
     return document.getElementById('root')?.inert === false
-      && (document.querySelector('[data-conversation-content][data-conversation-session]:not([data-conversation-session=""]) [contenteditable="true"][data-phase="plain"]') !== null
-        || ['选择一个工作区开始', 'Choose a workspace to start'].some(text => document.body.innerText.includes(text)))
+      && document.querySelector('[data-conversation-content][data-conversation-session]:not([data-conversation-session=""]) [contenteditable="true"][data-phase="plain"]') !== null
       && document.querySelector('button.VOzbGW_trigger, button[aria-label="账号菜单"], button[aria-label="Account menu"]') !== null;
   })()`), 'Onboarding did not release the Settings controls');
   // DSH 0.2 skips the web welcome notice when the native dshDesktop bridge is
   // present. Wait for usable Settings instead, still dismissing any optional
   // credential onboarding that the provider contributes.
   await finishOnboarding();
-  // A profile without workspaces legitimately stays at the workspace chooser.
+  // Both fixture runs use a default workspace. The empty workspace chooser
+  // also renders briefly before its session is ready, so it is not a ready signal.
   // The first blank-session onboarding step can arrive after its composer. The
   // upstream coordinator then closes Settings even when native onboarding renders
   // nothing. Reopen through the actual account menu if that startup transition wins.

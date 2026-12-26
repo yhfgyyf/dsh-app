@@ -30,6 +30,11 @@ async function openSettings(page) {
   const welcome = page.getByRole('dialog', { name: '开始使用' });
   await welcome.waitFor({ timeout: 1600 }).catch(() => {});
   if (await welcome.isVisible()) await welcome.getByRole('button', { name: '关闭', exact: true }).click();
+  // The chooser can be visible before the default workspace has loaded.
+  // Returning from plugin management keeps its own page in the foreground.
+  if (!await page.locator('[data-plugin-panel]').isVisible()) {
+    await page.locator('[data-conversation-content][data-conversation-session]:not([data-conversation-session=""]) [contenteditable="true"][data-phase="plain"]').first().waitFor({ state: 'attached' });
+  }
   const top = () => page.locator('#root').evaluate(root => root.getBoundingClientRect().top);
   const before = await top();
   await avatar.click();
