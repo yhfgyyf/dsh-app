@@ -177,7 +177,9 @@ for path in [app / 'dist', *(app / 'dist').rglob('*')]:
     assert not path.is_symlink()
     path.chmod(0o755 if path.is_dir() or path.stat().st_mode & 0o111 else 0o644)
 package = read(app / 'package.json'); package['version'] = version; save(app / 'package.json', package)
-for name in ['README.md', 'README.en.md']: shutil.copy2(source / name, app / name)
+for name in ['README.md', 'README.en.md']:
+    shutil.copy2(source / name, app / name)
+    (app / name).chmod(0o644)
 for directory in ['app', 'node_modules/dsh-desktop-surface']:
     patch = source / '.runtime' / directory / 'desktop.patch.yml'
     assert patch.read_text().count('id: ui-cua') == 1 and './cua-x11.mjs' in patch.read_text()
@@ -276,12 +278,22 @@ if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1'):
     build['removedSourceMapAndDuplicateAssetBytes'] = removed_bytes
     save(runtime / 'kylin-build.json', build)
 
+# The package installs as root. A private checkout must not make the Desktop
+# host or its remote modules unreadable to the logged-in Kylin user.
+for directory in [runtime / 'app', runtime / 'node_modules/dsh-desktop-surface']:
+    for path in [directory, *directory.rglob('*')]:
+        assert not path.is_symlink()
+        path.chmod(0o755 if path.is_dir() or path.stat().st_mode & 0o111 else 0o644)
+
 files, links, native, md5 = [], [], [], []
 for path in stage.rglob('*'):
     rel = path.relative_to(stage).as_posix()
     if path.is_symlink():
         assert path.resolve().exists() and stage in path.resolve().parents
         links.append({'path': rel, 'target': os.readlink(path)}); continue
+    if not rel.startswith('DEBIAN/'):
+        required = 0o005 if path.is_dir() else 0o004
+        assert path.stat().st_mode & required == required, 'Not accessible to a desktop user: ' + rel
     if not path.is_file(): continue
     with path.open('rb') as f: header = f.read(64)
     if header[:4] == b'\x7fELF':
