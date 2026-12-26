@@ -24,7 +24,14 @@ async function run(restart) {
     const add = button('添加工作区');
     const pick = button('选择工作区');
     const item = page.getByRole('menuitem', { name: /添加工作区/ });
-    const row = name => page.getByRole('treeitem', { name, exact: true });
+    // A narrow desktop keeps the add button on the rail, but unmounts its
+    // workspace tree. Use the real toggle and restore the layout after checking.
+    const expectRows = async (...names) => {
+      const collapsed = await page.locator('[data-sidebar-collapsed="true"]').count() > 0;
+      if (collapsed) await button('打开侧边栏').first().click();
+      for (const name of names) await page.getByRole('treeitem', { name, exact: true }).waitFor();
+      if (collapsed) await button('收起侧边栏').first().click();
+    };
     await pick.waitFor({ timeout: 35000 });
     assert.equal(await page.evaluate(() => globalThis.__DSH_DIRECTORY_PICKER_BACKEND__?.kind), 'native');
     await add.waitFor();
@@ -37,7 +44,7 @@ async function run(restart) {
     assert.equal(await item.count(), 1);
     if (restart) {
       await page.keyboard.press('Escape');
-      for (const name of ['已有 项目', '新建 项目']) await row(name).waitFor();
+      await expectRows('已有 项目', '新建 项目');
       console.log('Restart retained both workspaces and both entry points.');
       return;
     }
@@ -54,10 +61,10 @@ async function run(restart) {
     await item.click();
     await item.waitFor({ state: 'hidden' });
     await add.click();
-    await row('已有 项目').waitFor();
+    await expectRows('已有 项目');
     await pick.click();
     await item.click();
-    await row('新建 项目').waitFor();
+    await expectRows('新建 项目');
     assert.deepEqual(await calls(), Array(3).fill([true, ['openDirectory', 'createDirectory']]));
     assert.ok(fs.statSync(created).isDirectory());
     console.log('Native picker IPC, cancel, existing and new folder passed.');
