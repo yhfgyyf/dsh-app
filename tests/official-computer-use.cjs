@@ -82,8 +82,17 @@ async function launch(restart) {
 }
 (async () => {
   await launch(false);
-  if (supported) await launch(true);
   const profile = join(data, 'core/profiles/desktop');
+  if (supported) {
+    // Upgraded profiles can have a saved CUA entry without the optional input
+    // preference. That must retain the same opt-in behavior as a new install.
+    const patch = join(profile, 'cordis.patch.yml');
+    const saved = fs.readFileSync(patch, 'utf8');
+    assert.match(saved, /id: ui-cua/);
+    fs.writeFileSync(patch, saved.replace(/^ +blockSystemInput: true\r?\n/m, ''));
+    await launch(true);
+    report.checks.push('legacy profile still requires system input opt-in');
+  }
   assert.deepEqual(JSON.parse(fs.readFileSync(join(profile, 'local-plugins/package.json'))), { private: true });
   fs.writeFileSync(join(reports, 'official-computer-use.json'), JSON.stringify(report, null, 2));
 })().catch(error => { console.error(error); process.exitCode = 1; });

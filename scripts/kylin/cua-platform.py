@@ -6,7 +6,7 @@ import sys
 root = Path(sys.argv[1])
 lib = root / 'node_modules/@deepseek-ai/dsh-cua/lib'
 hashes = {
-    'index.js': '77cf07aa26740fced4acdae0f51b3c15f7ee2da74377616cf8116093b5517117',
+    'index.js': '11241d0197c6dfadc5cd379abb16ba7c1caa1ae3b9dc7d772e9cabc001aeed4f',
     'typert.host.js': 'e2900169963d72328cf228bcaa422e6b31a4b3da6256c8937df6619749e33fe8',
     'typert.remote-client.js': '35c5d7549b4dc501cd69c2cc8f38a994488d742d4e18d21d22e43564763924f7',
     'client.js': 'c3c1c3f54aac6f1bc3e4d415f516eb16f6307e1a0255a24b045af7cbeba6c9b6',

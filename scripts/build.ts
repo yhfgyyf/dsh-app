@@ -92,10 +92,7 @@ for (const name of ['index.ts', 'index-injections.ts', 'directory-picker.ts', 'b
 const desktopPatchPath = resolve(root, 'dist/runtime/desktop.patch.yml');
 let desktopPatch = await readFile(desktopPatchPath, 'utf8');
 const cuaPatch = kylinBuild ? 'src/runtime/cua-kylin.patch.yml' : '.runtime/node_modules/@deepseek-ai/dsh-web-app/cua.patch.yml';
-// Preserve Desktop's opt-in defaults across the upstream change. Saved profile settings still win.
-desktopPatch += '\n' + (await readFile(resolve(root, cuaPatch), 'utf8')).replace(
-  "name: '@deepseek-ai/dsh-cua'", "name: '@deepseek-ai/dsh-cua'\n      config:\n        enabled: false\n        blockSystemInput: true",
-);
+desktopPatch += '\n' + await readFile(resolve(root, cuaPatch), 'utf8');
 if (kylinBuild) {
   desktopPatch = desktopPatch.replace('defaultProvider: sensevoice-local', 'defaultProvider: sensevoice-local\n        autoOrder: [sensevoice-local]');
   for (const file of ['cua-x11.mjs', 'cua-x11.py']) {

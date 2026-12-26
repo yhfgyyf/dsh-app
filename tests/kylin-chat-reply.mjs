@@ -21,7 +21,11 @@ try {
     createRoot(document.getElementById('tail')).render(<KylinChatReply seq={41}
       turn={{ data: { get: () => ({ closing, branchUnavailable: false }) } }} />);
   `);
-  const result = await build({ root, configFile: false, logLevel: 'error', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: {
+  // The 0.4 package root is the empty Host entry. Production resolves this import
+  // through the client loader. Use the same client source for the standalone fixture.
+  const result = await build({ root, configFile: false, logLevel: 'error',
+    resolve: { alias: { '@deepseek-ai/dsh-client-ui-primitives': resolve(root, 'node_modules/@deepseek-ai/dsh-client-ui-primitives/src/client/markdown/MarkdownText.tsx') } },
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: {
     target: 'chrome126', write: false, lib: { entry, name: 'test', formats: ['iife'] },
   } });
   const script = (Array.isArray(result) ? result[0] : result).output.find(file => file.type === 'chunk').code;
