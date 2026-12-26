@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
@@ -54,6 +54,17 @@ try {
     workspaceId = created.workspace.workspaceId;
     const renamed = await rpc('workspace/rename', { request: { workspaceId, title: '桌面测试工作区' } });
     assert.equal(renamed.workspace.title, '桌面测试工作区');
+  });
+  await check('multiple directories in one saved workspace environment', async () => {
+    const { workspace } = await rpc('workspace/create', { request: { path: join(root, '.test-data/workspace') } });
+    const other = join(root, '.test-data/secondary workspace');
+    await mkdir(other, { recursive: true });
+    const resources = [workspace.path, await realpath(other)].map(path => ({ kind: 'dir', path }));
+    assert.deepEqual((await rpc('workspace/checkResources', { request: { resources } })).unavailable, []);
+    const environmentId = workspace.defaultEnvironmentId;
+    const update = (count: number) => rpc('workspace/updateEnvironment', { request: { environmentId, resources: resources.slice(0, count) } });
+    try { assert.deepEqual((await update(2)).environment.resources, resources); }
+    finally { assert.deepEqual((await update(1)).environment.resources, [resources[0]]); }
   });
   await check('workspace and session control WebSocket baselines', async () => {
     const workspace = follow('workspace/follow');
@@ -114,7 +125,7 @@ try {
     assert.equal(snapshot.type, 'snapshot');
     assert.ok(JSON.stringify(snapshot.records).includes('桌面消息'));
     assert.ok(snapshot.projections.values.modelSelection);
-    const page = await rpc('session/page', { request: { address: { kind: 'session', sessionId }, throughSeq: snapshot.cursor, maxMessages: 2 } });
+    const page = await rpc('session/events', { request: { address: { kind: 'session', sessionId }, throughSeq: snapshot.cursor, maxMessages: 2 } });
     assert.ok(page.records.length > 0);
     reopened.close();
   });

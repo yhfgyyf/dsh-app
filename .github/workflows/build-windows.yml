@@ -80,6 +80,8 @@ jobs:
           node scripts/verify-windows-runtime.ts $install $artifact.app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:DSH_TEST_EXECUTABLE = Join-Path $install 'DSH Desktop.exe'
+          node tests/official-computer-use.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node tests/settings-controls.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:DSH_TEST_DESKTOP_RUNTIME = Join-Path $install 'resources/runtime'
@@ -171,19 +173,12 @@ jobs:
       - name: Published Univer client startup and legacy turn preview
         timeout-minutes: 3
         run: npm run test:univer-client
-      - name: Computer use approval and image transport
-        timeout-minutes: 4
-        run: npm run test:computer-tools
-      - name: Computer switch and audit dock UI
+      - name: Workspace picker, existing and new folders, cancel and restart
         timeout-minutes: 3
-        run: npm run test:computer-settings
-      - name: Native computer input and screenshot (three consecutive runs)
+        run: node tests/workspace-picker.cjs
+      - name: Official Computer Use with native provider and persistent settings
         timeout-minutes: 4
-        run: |
-          1..3 | ForEach-Object {
-            npm run test:computer-native
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+        run: npm run test:computer-use
       - name: Native updater
         timeout-minutes: 3
         run: npm run test:updates
@@ -226,9 +221,7 @@ jobs:
             .test-data/installer-*/desktop-state/updates/inno-update.log
             .test-data/installer-*/desktop-state/updates/download-*/install.log
             .test-data/installer-*/desktop-state/updates/download-*/install.json
-            .test-data/computer-native/**
-            .test-data/computer-*-latest.json
-            .test-data/computer-tools-*/**
+            .test-data/official-computer-use.json
             .test-data/plugin-marketplace-native/**
             .test-data/univer-client/report.json
             .test-data/univer-client/*.png

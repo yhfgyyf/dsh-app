@@ -1,6 +1,6 @@
 {
   "node": "24.22.3",
-  "dsh": "0.3.0-rc.2",
+  "dsh": "0.4.0-alpha.1",
   "plugins": {
     "dsh-auto-preset-router": {
       "repository": "yhfgyyf/dsh-auto-preset-router",

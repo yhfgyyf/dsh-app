@@ -1,0 +1,131 @@
+{
+  "dsh": "0.4.0-alpha.1",
+  "piAi": "1.11.0",
+  "patchSha256": "fa4f4c2f206aac0cb72e9fba2c6e4ce23e1c8c234dbdde857aaf2ce42a7dd235",
+  "officialPersistence": {
+    "path": "@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+    "sha256": "89481085c5587d77743d58a0dc7f2fe28fa7457735d9d5900b5765254e2523f3"
+  },
+  "files": [
+    {
+      "path": "@deepseek-ai/dsh-api-remotes/lib/client.js",
+      "before": "f8847b3aa53511d32429d06e9876c2435ddc4ebeace83a7b8a118e34aab915de",
+      "after": "0311a08b6834ea042d39b679e4d1db52fc39b80e4d67eb782d6bc886baf5d761"
+    },
+    {
+      "path": "@deepseek-ai/dsh-api-session-controller/lib/client.js",
+      "before": "692fdac20e996c603ac83faa709f6cf5e98a6fac35f79c274617ce0b73dea168",
+      "after": "092f6f105b34facb00bd1f3346e34c9fb51fbc98dc39bcf8a1046f4052e66796"
+    },
+    {
+      "path": "@deepseek-ai/dsh-api-session-controller/lib/index.js",
+      "before": "21f09ea0038ae70ae6b148c9c26b112b66a4ed41a4a297f9748289f96874d936",
+      "after": "05df75d84ac93144c18ee5689cd388fdbdfb089c4ff3f653e175ea473da9524c"
+    },
+    {
+      "path": "@deepseek-ai/dsh-api-session-controller/lib/typert.host.js",
+      "before": "9f243f216e2279be4d35276da6551a07c99c2c7cbd1d1fbeead4ac52bc42126c",
+      "after": "3f23bfb4b5b1faa11048285638f8ab9bd95a9cede769d461512e3efb443c58ef"
+    },
+    {
+      "path": "@deepseek-ai/dsh-api-session-controller/lib/typert.remote-client.js",
+      "before": "e15d2dc703357d7998350521bbe354809620f8e1c65f40fb8b67a3fdf22b9994",
+      "after": "71f55bb8f46c4d17433594280e995fc0fcc28638dc41de6601989e22c30c8d52"
+    },
+    {
+      "path": "@deepseek-ai/dsh-app-boot/lib/index.js",
+      "before": "301398a745bafd73cae5137f0b580c6dfe484f281da67ebc3845a1c89ebc589e",
+      "after": "b51a20de2fb58ee542f28be891529d922a8704160f1764ab6d59ab2e568e53e0"
+    },
+    {
+      "path": "@deepseek-ai/dsh-attachment-local/lib/index.js",
+      "before": "8eae0130e2c3f36352f3ce1aaeaed49c04886d9f77528d399612eafb06108fa9",
+      "after": "6efbe4f055dbead42ebee516bc2fc989cd9d0b21a1c13cde7375a90e7415a1df"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-connection/lib/index.js",
+      "before": "a7e28e4115ab2d44ae2fb86dc1f461ae248facbf92d5ce5fd97e79deb7947c9e",
+      "after": "b09d698639043e5146469be83f6749d3de9c709287c91c96e92fd3a1d9f1cb05"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-modules/lib/index.js",
+      "before": "10f58061a647db90a863c604305364de261eb8a52b7cc229c2dc4fc515191311",
+      "after": "30d602a3c81091eada4bf811b8d95034a1ffbb8a3e53c918b3f61f4b62231ed0"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-ui-attachment/lib/client.js",
+      "before": "f072696c683aada819d2864a0be2b3dd7c24cbeb2ae1566e0650271c522f81e4",
+      "after": "77f5fc0142d2aa8afe9f970df48fe2fcaad9d00e805fa422ea9f3522f5e5bf5d"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-ui-chat/lib/client.js",
+      "before": "e60b18e60ff588cc374791e76ee329b238c4450b43a3af5adf6bf211eac410d5",
+      "after": "5faaf7bb94c04be4f7b7a39346d262934518ac4c10710cc49854938597880814"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+      "before": "a6e9c22ad56105d9e54b4313bc43968857041b7a9a4dda77f426698153e2984d",
+      "after": "efd0c0cc877897ffec0ab15936717ebeef3f40fa8d845cec2196c2dd5f9aba8f"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.js",
+      "before": "ef4d3dc1561ccfa96f3be2facc56b7689a7a5e30736cd0f4ba3ad178df66e6a3",
+      "after": "fe06a11addfb34b58f556f763b4e60ec3342595192e77d8198a9b767fe4366ef"
+    },
+    {
+      "path": "@deepseek-ai/dsh-commands/lib/typert.host.js",
+      "before": "9739fc094470038141dea5f433fde692a211580996d446b7d3463ee7ec86b14a",
+      "after": "ccae45329e7b73bee5b2c955876a63c178ec874823c265fb5d7583465205d11f"
+    },
+    {
+      "path": "@deepseek-ai/dsh-commands/lib/typert.remote-client.js",
+      "before": "f317056b4e54dcaea1f20f125bb091a60dbf2fb5aa46274bda0d646473d810d6",
+      "after": "084ffd5ad0e0e5545a0cddd47ffc4aa566f7fcf099da84a76285a9f80b3f074d"
+    },
+    {
+      "path": "@deepseek-ai/dsh-credentials-local/lib/index.js",
+      "before": "ee674912a10b3e263fd2b85648205eab29678881d9533388c98412974e229d44",
+      "after": "9ce33c077da8ecc8b2dd7b131e92ce1e78b3a568e48eb4ac7ea07bcb808bd23f"
+    },
+    {
+      "path": "@deepseek-ai/dsh-llm/lib/index.js",
+      "before": "254e537f6d35bbe2d412215fa0ed3ea6e54f32742b6ec12dacb0c690c39de0fd",
+      "after": "0621caa52458de1401a7aa8e014bccb074821232fb7bbd666e4dfbb163cf882e"
+    },
+    {
+      "path": "@deepseek-ai/dsh-session-format-v0-to-v1/lib/index.js",
+      "before": "130bd453ae418537f423ecc9419d1184ac9d66d501101eedbc7f721b0bdabd91",
+      "after": "9b5c5a7e425a64c7dd71a6a4c2e179fa135fca0850bb7e017f4359e4d5736b58"
+    },
+    {
+      "path": "@deepseek-ai/dsh-session-persistence/lib/index.js",
+      "before": "17120130c02cb7b9e156fc043c6551ed81856429c7595b6e119efea17c45cea4",
+      "after": "2fa3cab40e205b023601ad21870c3b1773a48ba801e9f848f51ab6f8674bff55"
+    },
+    {
+      "path": "@deepseek-ai/dsh-tools/lib/index.js",
+      "before": "eb3d4e10ef64681bb37c9a21d3756e58034779292d3a10f4b962e93da9950c87",
+      "after": "419443cc87842a2bdcc70c505ba2a5677c732b3d2f27b3cf19163e37ae534a81"
+    },
+    {
+      "path": "@deepseek-ai/dsh-workspace/lib/index.js",
+      "before": "a7aa19103dfc09981b0e1a1f16587393d3f3b2191822828bcd6d637247809ab1",
+      "after": "ee7bdf697fbe6811e9c0a72c3b3f569e80cd2d0d1338f016a538c9e08f1375bd"
+    },
+    {
+      "path": "@earendil-works/pi-ai/dist/api/openai-completions.js",
+      "before": "528d9347477e0362545abf35a84a59bb8f5e74d3627011564f77b67f28c12a1c",
+      "after": "d97595cbf75b86bce52b2c11d345b0440b0b09c0a103d78e85c1ab107c3f3759"
+    },
+    {
+      "path": "@deepseek-ai/dsh-host-directory-picker-auto/lib/index.js",
+      "before": "b72ecd929499bd868f2a6840cf1968cce03b5fb93a3943afd86527873d904357",
+      "after": "468e60503a41d983f326a5249eee7276b3a02749dd6a7de8780fa588b1c2dfe7"
+    },
+    {
+      "path": "@deepseek-ai/dsh-cua/lib/client.js",
+      "before": "0d7ac169c3504ba97edc8d00fba466930edaeb06bb86b26e5250f2597a0754da",
+      "after": "c3c1c3f54aac6f1bc3e4d415f516eb16f6307e1a0255a24b045af7cbeba6c9b6"
+    }
+  ]
+}

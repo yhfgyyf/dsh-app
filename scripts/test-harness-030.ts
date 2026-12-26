@@ -42,7 +42,7 @@ try {
   const listing = await client.rpc('session/list', { _request: {} });
   const imported = listing.items.find((item: any) => item.sessionId === result.value.sessionIds[0]);
   assert.ok(imported, 'Imported conversation is in the session roster');
-  const history = await client.rpc('session/page', { request: { address: { kind: 'session', sessionId: imported.sessionId }, maxMessages: 10 } });
+  const history = await client.rpc('session/events', { request: { address: { kind: 'session', sessionId: imported.sessionId }, maxMessages: 10 } });
   assert.match(JSON.stringify(history), /Reply preserved/);
   console.log('PASS account export archive import preserves user and assistant history');
 } finally { client.close(); }

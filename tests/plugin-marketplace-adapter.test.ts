@@ -23,7 +23,7 @@ test('plugin details keep configuration sections without mounting the README vie
 test('Settings marketplace and sidebar share the official controller with only one install dialog owner', async () => {
   const element = (type: any, props: any) => ({ type, props });
   const dependencies: Record<string, unknown> = {
-    react: { useState: (value: unknown) => [value, () => {}], useEffect() {}, useId: () => 'fixture-id', useRef: () => ({ current: null }), useCallback: (fn: unknown) => fn },
+    react: { useMemo: (factory: () => unknown) => factory(), useLayoutEffect() {}, useState: (value: unknown) => [value, () => {}], useEffect() {}, useId: () => 'fixture-id', useRef: () => ({ current: null }), useCallback: (fn: unknown) => fn },
     'react-dom': {},
     'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'fragment' },
     '@deepseek-ai/dsh-client-ui-primitives/client': { useAnchoredPosition: () => ({}), useDismissOnOutsidePointer() {} },
@@ -76,6 +76,9 @@ test('Settings marketplace and sidebar share the official controller with only o
         usePluginManager: (select: any) => select(face.hooks.pluginManager.getSnapshot()),
         useConfigurations: (select: any) => select([]),
         useConfigLedger: (select: any) => select(face.hooks.configLedger.getSnapshot()),
+        useMediaQuery: () => false,
+        useTheme: (select: any) => select({ active: { colorScheme: 'light' } }),
+        useSections: (select: any) => select(face.hooks.sections.getSnapshot()),
         usePluginTabs: (select: any) => select(face.hooks.pluginTabs.getSnapshot()),
         useBundleDetails: (select: any) => select(face.hooks.bundleDetails.getSnapshot()),
         useLocale: (select: any) => select({ active: 'en' }),

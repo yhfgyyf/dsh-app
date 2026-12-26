@@ -85,7 +85,7 @@ try {
       assert.ok(session.frames.slice(start).some(frame => frame.type === 'event' && frame.event.type === 'approval/decided' && frame.event.data.outcome === decision));
     }
   });
-  for (const mode of ['workflow', 'subagent', 'jobs']) await check(`${mode} executes in the owned core and retains its result`, async () => {
+  for (const mode of ['subagent_fork', 'subagent', 'jobs']) await check(`${mode} executes in the owned core and retains its result`, async () => {
     const before = session.frames.length;
     const requestId = await prompt(`[desktop-${mode}] 执行隔离的桌面能力验收。`);
     await session.wait(frames => promptEnded(frames.slice(before), requestId), 25000);
@@ -96,8 +96,7 @@ try {
     const result = frames.filter(frame => frame.event?.type === 'tool/result').map(frame => frame.event.data.message).at(-1);
     assert.equal(result?.isError, false, JSON.stringify(result));
     const output = result.content.map((block: any) => block.text ?? '').join('');
-    if (mode === 'workflow') { assert.match(output, /completed \(1 agent\)/); assert.match(output, /"verified": true/); assert.ok(output.includes('Hello, DSH Desktop')); }
-    if (mode === 'subagent') {
+    if (mode === 'subagent' || mode === 'subagent_fork') {
       const childName = output.match(/started subagent (\S+)/)?.[1];
       assert.ok(childName);
       const descriptor = frames.find(frame => frame.event?.type === 'subagent/catalog' && frame.event.data.name === childName)?.event.data;

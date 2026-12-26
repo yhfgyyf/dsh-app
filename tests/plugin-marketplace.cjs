@@ -208,7 +208,17 @@ async function run(host) {
   await until(() => js(`!!document.querySelector('[data-plugin-detail="${registry.name}"]')`), 'Installed package detail did not open');
   await until(() => js(`Array.from(document.querySelectorAll('[data-plugin-detail="${registry.name}"] [data-plugin-row]')).some(row=>row.textContent.includes('marketplace-acceptance-fixture')&&/运行中|Running/.test(row.textContent))`), 'Installed fixture entry did not become an active host plugin');
   report.checks.push('The official package detail reports the generated host plugin entry as running');
-  await clickText(['卸载', 'Uninstall'], `document.querySelector('[data-plugin-detail="${registry.name}"]')`);
+  const requestUninstall = async () => {
+    const detail = `document.querySelector('[data-plugin-detail="${registry.name}"]')`;
+    const more = await js(`(() => {
+      const menu = ${detail}.querySelector('button[aria-haspopup="menu"][aria-label="更多"],button[aria-haspopup="menu"][aria-label="More"]');
+      if (!menu) return false;
+      menu.click();
+      return true;
+    })()`);
+    await clickText(['卸载', 'Uninstall'], more ? 'document' : detail);
+  };
+  await requestUninstall();
   await until(() => js(`Array.from(document.querySelectorAll('[role="dialog"]')).some(node=>node.textContent.includes('卸载')||node.textContent.includes('Uninstall'))`), 'Official uninstall confirmation missing');
   await clickText(['卸载', 'Uninstall'], dialog);
   await until(() => !installed() && !enabled(), 'Uninstall did not remove the isolated profile dependency and bundle entry', 30000);
@@ -228,7 +238,7 @@ async function run(host) {
   await until(() => js(`!document.querySelector('[data-install-phase]')`), 'Direct enable flow did not close the installation dialog');
   await until(() => js(`(() => {if(document.querySelector('[data-plugin-detail="${registry.name}"]'))return true;const button=document.querySelector('[data-plugin-package="${registry.name}"] button');if(button&&!button.disabled)button.click();return false;})()`), 'Direct package detail missing');
   await until(() => js(`Array.from(document.querySelectorAll('[data-plugin-detail="${registry.name}"] [data-plugin-row]')).some(row=>row.textContent.includes('marketplace-acceptance-fixture')&&/运行中|Running/.test(row.textContent))`), 'Directly installed fixture entry did not become an active host plugin');
-  await clickText(['卸载', 'Uninstall'], `document.querySelector('[data-plugin-detail="${registry.name}"]')`);
+  await requestUninstall();
   await clickText(['卸载', 'Uninstall'], dialog);
   await until(() => !installed() && !enabled(), 'Direct-install fixture cleanup did not complete', 30000);
   assert.equal(existsSync(join(profile, 'node_modules', registry.name)), false);

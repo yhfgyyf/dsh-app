@@ -40,9 +40,9 @@ const mock = createServer(async (req, res) => {
   const step = request.messages.slice(lastUserIndex + 1).flatMap((message: { content: any }) => Array.isArray(message.content) ? message.content.filter((block: any) => block.type === 'tool_result') : []).length;
   const question = prompt.includes('[desktop-question]');
   const approval = prompt.match(/\[desktop-approval:([a-f0-9-]+)\]/)?.[1];
-  const advanced = prompt.match(/\[desktop-(workflow|subagent|jobs|cordis)\]/)?.[1];
+  const advanced = prompt.match(/\[desktop-(subagent_fork|subagent|jobs|cordis)\]/)?.[1];
   const target = question ? 'ask_user_question' : approval ? 'write' : advanced === 'jobs' ? 'bash' : advanced === 'cordis' ? 'cordis_inspect' : advanced ?? 'read';
-  const toolArguments = advanced === 'workflow' ? { meta: { name: 'desktop-workflow', description: 'Isolated desktop workflow acceptance', phases: [{ title: '验收' }] }, script: 'phase("验收"); log("desktop-workflow-running"); const result = await agent("Return a simple desktop child test reply.", {label:"desktop-child"}); return {verified: true, result};' } : advanced === 'subagent' ? { description: 'desktop child acceptance', prompt: 'Return a simple desktop child test reply.', run_in_background: false } : advanced === 'jobs' ? { command: 'printf desktop-background-job', description: 'Print isolated desktop background job result', workdir: workspace, run_in_background: true } : undefined;
+  const toolArguments = advanced === 'subagent' || advanced === 'subagent_fork' ? { description: 'desktop child acceptance', prompt: 'Return a simple desktop child test reply.', run_in_background: false } : advanced === 'jobs' ? { command: 'printf desktop-background-job', description: 'Print isolated desktop background job result', workdir: workspace, run_in_background: true } : undefined;
   const sequence: { name: string; arguments: any }[] = [
     { name: 'search_tools', arguments: { query: target } },
     { name: 'describe_tools', arguments: { names: [target] } },

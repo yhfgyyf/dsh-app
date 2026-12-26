@@ -22,7 +22,7 @@ export function patchKylinVoice(runtime) {
   const path = join(runtime, 'node_modules/@deepseek-ai/dsh-app-boot/lib/index.js');
   const source = readFileSync(path, 'utf8');
   const anchor = 'const patchPath = join(dir, PROFILE_PATCH_FILENAME);\n\tconst patches = options.userLayer !== false';
-  if (createHash('sha256').update(source).digest('hex') !== '74e71a1b6171de0ff188e2585a7e7ae5d1dd4d0714a199f11a7a3f25401c684a' ||
+  if (createHash('sha256').update(source).digest('hex') !== 'b51a20de2fb58ee542f28be891529d922a8704160f1764ab6d59ab2e568e53e0' ||
       source.split(anchor).length !== 2) throw new Error('Review the Kylin voice input adapter against dsh-app-boot');
   writeFileSync(path, source.replace(anchor, 'deduplicateDesktopVoice(layers);\n\t' + anchor) + '\n' + deduplicateDesktopVoice + '\n');
 }

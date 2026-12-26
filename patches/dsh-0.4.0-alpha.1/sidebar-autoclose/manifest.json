@@ -1,0 +1,7 @@
+{
+  "dsh": "0.4.0-alpha.1",
+  "package": "@deepseek-ai/dsh-client-ui-sidebar-right",
+  "path": "@deepseek-ai/dsh-client-ui-sidebar-right/lib/client.js",
+  "upstream": true,
+  "sha256": "245ba7bc5c9c80ba0204d7c3b13dd1cef4b5ae062769a34b39397ce8f99ee8cb"
+}

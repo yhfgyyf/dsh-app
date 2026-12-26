@@ -33,7 +33,7 @@ async function launch(restart) {
     assert.equal(await page.evaluate(() => Object.keys(window.dshDesktop).some(name => /computer/i.test(name))), false);
     assert.equal(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.some(item => item.label === '电脑操作') ?? false), false);
     await button('插件').first().click();
-    const basic = page.locator('[data-plugin-group="basic"]');
+    const basic = page.locator('[data-plugin-panel]');
     await basic.waitFor();
     const row = basic.locator('[data-plugin-item="ui-cua"]');
     if (!supported) { assert.equal(await row.count(), 0); return; }

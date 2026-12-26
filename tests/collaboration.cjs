@@ -111,9 +111,11 @@ async function run(event) {
   const bundles = await rpc('pluginManager/listBundles');
   assert.equal(bundles.find(b => b.name === 'dsh-p2p-collab').enabled, false);
   await click(['插件', 'Plugins']);
-  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]')`), 'Bundled collaboration plugin is missing from Plugins while disabled');
-  assert.equal(await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]').getAttribute('aria-checked')`), 'false');
-  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]').click()`);
+  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] button')`), 'Collaboration plugin row missing');
+  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] button').click()`);
+  await until(() => js(`!!document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)')`), 'Bundled collaboration plugin is missing from Plugins while disabled');
+  assert.equal(await js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)').getAttribute('aria-checked')`), 'false');
+  await js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)').click()`);
   await until(async () => (await rpc('pluginManager/listBundles')).find(b=>b.name==='dsh-p2p-collab').enabled,'Plugin did not enable');
   // Enabled is persisted before the async plugin activation registers its RPC route.
   await until(() => js(`(async()=>{
@@ -502,13 +504,15 @@ async function run(event) {
   report.checks.push('100 million Token / 30-day budgets save; HTTP-only manual inbox refresh receives peer replies while collaboration WebSocket is rejected');
   report.checks.push('Task/reply images and attachments upload and preview; exact 8 MiB upload succeeds; oversized batch and ninth file are rejected before upload; a lost reply response preserves its draft and retry creates one reply');
   await click(['插件', 'Plugins']);
-  await until(() => js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]')?.getAttribute('aria-checked')==='true'`), 'Enabled collaboration switch missing');
-  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]').click()`);
+  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] button')`), 'Collaboration plugin row missing');
+  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] button').click()`);
+  await until(() => js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)')?.getAttribute('aria-checked')==='true'`), 'Enabled collaboration switch missing');
+  await js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)').click()`);
   await until(async () => !(await rpc('pluginManager/listBundles')).find(b => b.name === 'dsh-p2p-collab').enabled, 'Plugin did not disable');
-  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"][aria-checked="false"]')&&!Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='协作空间')`), 'Disabled plugin disappeared from Plugins or left an active sidebar');
+  await until(() => js(`!!document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)[aria-checked="false"]')&&!Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='协作空间')`), 'Disabled plugin disappeared from Plugins or left an active sidebar');
   report.checks.push('Actual Plugins switch disables collaboration and retains its card for later re-enabling');
-  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"][aria-checked="false"]:not(:disabled)')`), 'Collaboration switch remained busy after disabling');
-  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role="switch"]').click()`);
+  await until(() => js(`!!document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)[aria-checked="false"]:not(:disabled)')`), 'Collaboration switch remained busy after disabling');
+  await js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]:not(.desktop-remote-settings *)').click()`);
   await until(async () => (await rpc('pluginManager/listBundles')).find(b => b.name === 'dsh-p2p-collab').enabled, 'Plugin did not re-enable');
   await until(()=>js(`Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='协作空间')`),'Registered workspace did not return after re-enabling');
   await click('协作空间');

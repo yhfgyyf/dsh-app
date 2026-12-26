@@ -1,4 +1,4 @@
-// Pinned to Harness 0.3.0-rc.2. invoke_tool forwards cua_run_code with a
+// Pinned to Harness 0.4.0-alpha.1. invoke_tool forwards cua_run_code with a
 // private execution ID, but never publishes a tool/call for that ID.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -49,12 +49,12 @@ export function patchKylinPtc(runtime) {
     if (createHash('sha256').update(source).digest('hex') !== sha) throw new Error('Review PTC compatibility for ' + file);
     writeFileSync(path, edit(source));
   }
-  patch('dsh-tool-registry-ptc/lib/index.js', 'db4acbe7220ab4b9dbff6b7ecf1865b70a6ea78221a23edb01cb46db00667f4c',
+  patch('dsh-tool-registry-ptc/lib/index.js', 'a073cbf454814672acca052e0a209eed3a28cc59dda118354cf27201c4536776',
     source => source.replaceAll('parentCallId: exec.callId,', 'parentCallId: loggedParent(toolName, exec),') + '\n' + loggedParent + '\n');
   // The zstd worker embeds its own copy of the JSONL scanner.
   for (const [file, sha] of [
-    ['index.js', '062bedf05da1c2963f1549e2dcdff875cee774e92aeef1493078df1309a3ff05'],
-    ['worker.cjs', '3dafae3b76d6ac43096aa5a7ed7a7657762ed2bc57ed837ea39d2fdaba79f3de'],
+    ['index.js', '89481085c5587d77743d58a0dc7f2fe28fa7457735d9d5900b5765254e2523f3'],
+    ['worker.cjs', 'eb1ff6922f80f962b8fe665be6491df6577885ad94e062590bd312a1f261e7cc'],
   ]) {
     patch('dsh-session-persistence-jsonl/lib/' + file, sha, source => source.replace(
       'const artifact = this.restore.finish();\n\t\tassertReleasedV4Relationships(artifact, KNOWN_SESSION_EVENT_TYPES);',

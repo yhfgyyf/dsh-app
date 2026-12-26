@@ -62,8 +62,10 @@ async function run(event) {
   await act({ type: 'configure', config: { relay: a.origin, enabled: false, background: true, sessionOnly: true, name: 'Legacy A fixture' } });
   await act({ type: 'register', code: a.code });
   await click('插件');
-  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role=switch]')`), 'Plugin missing');
-  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] [role=switch]').click()`);
+  await until(() => js(`!!document.querySelector('[data-plugin-package="dsh-p2p-collab"] button')`), 'Collaboration plugin row missing');
+  await js(`document.querySelector('[data-plugin-package="dsh-p2p-collab"] button').click()`);
+  await until(() => js(`!!document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role=switch]')`), 'Plugin missing');
+  await js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] [role=switch]').click()`);
   await until(async () => { try { return !!(await rpc('relays/state')).activeId; } catch { return false; } }, 'Legacy import failed');
   let state = await rpc('relays/state'); const idA = state.activeId;
   assert.equal(state.profiles.length, 1); assert.equal(state.remote.registered, true);

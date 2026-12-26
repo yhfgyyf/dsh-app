@@ -80,7 +80,10 @@ async function run(event) {
   assert.equal(await js(`document.querySelector('[data-plugin-detail="dsh-p2p-collab"] > div [role="switch"]').getAttribute('aria-checked')`),'false');
   assert.equal(await js(`document.querySelector('.desktop-remote-settings [role="switch"]').getAttribute('aria-checked')`),'false');
   const switches=await js(`Array.from(document.querySelectorAll('[data-plugin-detail="dsh-p2p-collab"] [role="switch"]')).map(el=>{const s=getComputedStyle(el);return [s.width,s.height,s.padding,s.borderRadius];})`);
-  assert.equal(switches.length,2); assert.deepEqual(switches[1],switches[0]);
+  // The package action is now a labelled button. The remote control remains a compact switch.
+  assert.equal(switches.length,2);
+  assert.deepEqual(switches[1], ['36px','20px','2px','999px']);
+  assert.ok(parseFloat(switches[0][0]) >= 80 && parseFloat(switches[0][1]) >= 32);
   assert.equal(await js(`document.body.innerText.includes('关闭窗口后继续在后台运行；从应用菜单退出后停止连接。')`),false);
   assert.equal(await js(`document.querySelectorAll('.desktop-remote-panel input[type=checkbox]').length`),0);
   assert.equal(await js(`document.querySelector('.desktop-remote-panel').scrollWidth>document.querySelector('.desktop-remote-panel').clientWidth`),false);

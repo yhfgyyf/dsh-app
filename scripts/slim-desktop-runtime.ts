@@ -6,6 +6,11 @@ import { join, parse } from 'node:path';
 
 /** Operates only on the private packaging copy, before code signing. */
 export async function slimDesktopRuntime(runtime: string, platform: 'darwin' | 'win32', arch: string) {
+  // Apply the same session recovery and voice guards to each staged desktop copy.
+  const { patchKylinPtc } = await import(new URL('./kylin/ptc-compat.mjs', import.meta.url).href);
+  const { patchKylinVoice } = await import(new URL('./kylin/voice-input.mjs', import.meta.url).href);
+  patchKylinPtc(runtime);
+  patchKylinVoice(runtime);
   const modules = join(runtime, 'node_modules');
   const resolve = createRequire(join(runtime, 'package.json'));
   const office = await import(pathToFileURL(resolve.resolve('@deepseek-ai/libreoffice-kit')).href);
