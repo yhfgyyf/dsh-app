@@ -95,7 +95,7 @@ if args.runtime_source:
     copy(old_packages[speech], speech_port)
     for name, expected in speech_originals.items():
         assert sha(new_packages[speech] / 'lib' / name) == expected, 'Rebase the offline LoongArch speech port'
-    if core in ('0.3.0-alpha.1', '0.3.0-rc.2'):
+    if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1'):
         wasm = '@deepseek-ai/libreoffice-kit-wasm'
         wasm_archive = Path(args.office_wasm or '').resolve()
         assert wasm_archive.is_file() and sha(wasm_archive) == 'ca6f0dc6189c2f8a9bf6cc489a04a4ee547b7b747fa0739d2d651e843137301a', 'Expected the verified libreoffice-kit-wasm 0.2.4 archive'
@@ -190,7 +190,7 @@ for name in ['legacy-settings.js', 'browser-use.js', 'task-notifications.js']:
     shutil.copy2(source / '.runtime/node_modules/dsh-desktop-surface' / name, compiled); compiled.chmod(0o644)
 if base_version not in ('0.1.65-1', '0.1.66-1') or args.runtime_source:
     subprocess.run([sys.executable, str(source / 'scripts/kylin/cua-platform.py'), str(runtime)], check=True)
-if core == '0.3.0-rc.2':
+if core in ('0.3.0-rc.2', '0.4.0-alpha.1'):
     if base_version != '0.1.66-1' or args.runtime_source:
         subprocess.run(['node', str(source / 'scripts/kylin/ptc-compat.mjs'), str(runtime)], check=True)
     subprocess.run(['node', str(source / 'scripts/kylin/voice-input.mjs'), str(runtime)], check=True)
@@ -237,7 +237,7 @@ for name in read(runtime / 'package.json')['dependencies']:
     assert read(runtime / 'node_modules' / name / 'package.json')['name'] == name, name
 
 # The LoongArch SDK, its old-world native addons and the portable Office engine remain available offline.
-if core in ('0.3.0-alpha.1', '0.3.0-rc.2'):
+if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1'):
     # Liftoff on the old-world Node build fails inside LibreOfficeKit initialization.
     # TurboFan converts the same document, but cold compilation needs a longer timeout.
     launcher = runtime / 'bin/node'

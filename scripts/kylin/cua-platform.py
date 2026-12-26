@@ -1,4 +1,4 @@
-"""Adapt rc.2's desktop permissions and input routing in the Kylin staging tree."""
+"""Adapt the desktop permissions and input routing in the Kylin staging tree."""
 import hashlib
 from pathlib import Path
 import sys
@@ -6,10 +6,10 @@ import sys
 root = Path(sys.argv[1])
 lib = root / 'node_modules/@deepseek-ai/dsh-cua/lib'
 hashes = {
-    'index.js': 'ccf867252dc48a05be67e92b2f670a8dc75fe90d5168391d62d18ebbf9478172',
-    'typert.host.js': 'aff9c789ee3fbae49392b832fa5e5f0cb7d82fdfb06473d7770a1da47f192379',
+    'index.js': '77cf07aa26740fced4acdae0f51b3c15f7ee2da74377616cf8116093b5517117',
+    'typert.host.js': 'e2900169963d72328cf228bcaa422e6b31a4b3da6256c8937df6619749e33fe8',
     'typert.remote-client.js': '35c5d7549b4dc501cd69c2cc8f38a994488d742d4e18d21d22e43564763924f7',
-    'client.js': '51287ecd1458b8952712096ce5c2bd73749b1c5d473ca9f893a426feaf3753dc',
+    'client.js': 'c3c1c3f54aac6f1bc3e4d415f516eb16f6307e1a0255a24b045af7cbeba6c9b6',
 }
 for name, digest in hashes.items():
     if hashlib.sha256((lib / name).read_bytes()).hexdigest() != digest:
