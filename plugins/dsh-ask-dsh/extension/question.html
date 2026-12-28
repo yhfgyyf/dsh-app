@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Ask DSH</title>
+<link rel="stylesheet" href="./question.css">
+</head>
+<body>
+<header><img width="26" height="26" alt="" src="./icon48.png"><b>Ask DSH</b><span>WebUI · 临时对话 · 关闭后清空</span></header>
+<main id="thread">
+  <article id="quote">
+    <div class="meta">
+      <span id="source"></span>
+      <button id="remove" title="移除引用" aria-label="移除引用">×</button>
+    </div>
+    <div id="excerpt"></div>
+    <button id="expand" hidden>展开全文</button>
+  </article>
+  <div id="messages" role="log"></div>
+</main>
+<footer>
+  <output id="status" aria-live="polite"></output>
+  <form>
+    <textarea id="question" maxlength="100000" aria-label="提问" placeholder="想了解这段文字的什么内容？" rows="2" autofocus></textarea>
+    <div class="controls">
+      <select id="model" aria-label="提问模型"></select>
+      <button type="submit" id="send" disabled>发送</button>
+    </div>
+  </form>
+</footer>
+<script type="module" src="./question.js"></script>
+</body>
+</html>

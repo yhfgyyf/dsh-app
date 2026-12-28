@@ -1,0 +1,121 @@
+// Executed once in the frame granted by activeTab. No page listeners, network or raw HTML.
+export function elementQuote(linkUrl,shortcut=false) {
+  const blocked='input,textarea,select,option,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=searchbox],[role=combobox],[hidden],[inert],[aria-hidden=true],[data-ask-dsh],script,style,template,noscript'
+  const visible=el=>el && !el.closest(blocked) && el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})
+  const compact=s=>(s||'').replace(/\s+/g,' ').trim()
+  const selection=getSelection()
+  if(shortcut && selection?.toString().trim()){
+    if([selection.anchorNode,selection.focusNode,document.activeElement].some(n=>(n?.nodeType===1?n:n?.parentElement)?.closest(blocked)))return
+    return selection.toString().slice(0,100000)
+  }
+  let root=document,hit
+  while(root){
+    const hovered=[...root.querySelectorAll(':not(:root):hover')].at(-1)
+    if(!hovered)break
+    hit=hovered
+    root=hit.shadowRoot
+  }
+  const onScreen=el=>{
+    const r=el.getBoundingClientRect()
+    return r.width>0 && r.height>0 && r.left<innerWidth && r.top<innerHeight && r.bottom>0 && r.right>0 && visible(el)
+  }
+  // Chrome supplies the destination of a clicked link even when the native menu
+  // has moved the pointer. Never resolve a repeated destination to an arbitrary row.
+  if(linkUrl){
+    const link=hit?.closest('a[href]')
+    if(link?.href===linkUrl)hit=link
+    else{
+      const matches=[...document.links].filter(a=>a.href===linkUrl && onScreen(a))
+      if(matches.length!==1)return
+      hit=matches[0]
+    }
+  }
+  if(!hit || hit.closest(blocked) || !onScreen(hit) || hit.matches('html,body,main,nav,section,form,[role=main]'))return
+  const link=hit.closest('a[href]')
+  const label=el=>compact(el?.getAttribute('aria-label') || el?.getAttribute('title') || el?.getAttribute('alt')).slice(0,320)
+  function text(el,limit=500){
+    if(!el)return ''
+    let value='',count=0
+    function visit(n){
+      if(++count>600 || value.length>=limit)return
+      if(n.nodeType===3){value+=n.data.slice(0,limit)+' ';return}
+      if(n.nodeType!==1 || n.matches(blocked) || n!==el && !n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && getComputedStyle(n).display!=='contents')return
+      for(const c of n.childNodes){visit(c);if(value.length>=limit || count>600)break}
+    }
+    visit(el)
+    return compact(value).slice(0,limit)
+  }
+  const lines=[]
+  function add(s){if(s && !lines.includes(s))lines.push(s)}
+  const heading='h1,h2,h3,h4,h5,h6,[role=heading],caption,figcaption'
+  const section=hit.closest('section,article,figure,[role=region]')
+  const title=section?.querySelector(heading)
+  if(visible(title))add(text(title,140))
+  const cell=hit.closest('td,th,[role=cell],[role=gridcell],[role=rowheader],[role=columnheader]')
+  const row=cell?.closest('tr,[role=row]')
+  const table=row?.closest('table,[role=table],[role=grid],[role=treegrid]')
+  if(table){
+    const cells=r=>[...r.querySelectorAll('td,th,[role=cell],[role=gridcell],[role=rowheader],[role=columnheader]')].filter(c=>c.closest('tr,[role=row]')===r)
+    const head=table.querySelector('thead tr:last-child') || table.querySelector('tr,[role=row]')
+    const columns=head && head!==row?cells(head).filter(c=>c.matches('th,[role=columnheader]')):[]
+    const index=c=>Number(c.getAttribute('aria-colindex'))-1>=0?Number(c.getAttribute('aria-colindex'))-1:cells(c.closest('tr,[role=row]')).indexOf(c)
+    const col=columns.find(c=>index(c)===index(cell))
+    const rowHead=row.querySelector('th[scope=row],[role=rowheader]')||cells(row)[0]
+    const caption=table.querySelector('caption')
+    add(visible(caption)?text(caption,140):label(table))
+    add([rowHead!==cell && visible(rowHead) && text(rowHead,160),visible(col) && text(col,160),text(cell,1000)||label(cell)].filter(Boolean).join(' · '))
+    if(link)add(label(link))
+  }else{
+    const primary=link || hit.closest('button,[role=button],pre,code,svg,li,dt,dd,blockquote,p,'+heading) || hit
+    let group
+    // A repeated grid of cards/rows often uses only divs and spans. Bind labels
+    // to values by aligned column centres rather than by site-specific selectors.
+    for(let node=hit,depth=0;node && depth<7 && !node.matches('main,body,section,article,nav');node=node.parentElement,depth++){
+      const parent=node.parentElement
+      if(!parent || parent.children.length<2 || node.getBoundingClientRect().height>360)continue
+      const top=parent.firstElementChild
+      if(top===node || !top.matches('[role=row],header,[class*="head" i],[class*="label" i]'))continue
+      const labels=[...top.querySelectorAll('*')].filter(n=>!n.childElementCount && visible(n) && text(n)).slice(0,16)
+      if(!labels.length)continue
+      const parts=[...node.querySelectorAll('a[href],button,[role=cell],[role=gridcell]')].filter(visible)
+      if(!parts.length || parts.length>18)continue
+      const pairs=parts.map(el=>{
+        const r=el.getBoundingClientRect(),cx=(r.left+r.right)/2
+        const header=labels.find(l=>{const b=l.getBoundingClientRect();return cx>=b.left-4 && cx<=b.right+4})
+        return {el,key:text(header,100),value:text(el,140)||label(el)}
+      })
+      if(!pairs.some(p=>p.key))continue
+      const active=pairs.find(p=>p.el.contains(hit) || hit.contains(p.el))
+      add(pairs.filter(p=>!p.key && p.el!==active?.el).map(p=>p.value).join(' · '))
+      for(const {el,key,value} of pairs){
+        if(key && (!active?.key || active.el===el))add(key+' · '+value)
+      }
+      add(label(active?.el||primary))
+      group=node
+      break
+    }
+    if(!group){
+      const block=hit.closest('pre,li,blockquote,p,figcaption,dt,dd')
+      const card=hit.closest('article,figure,[role=listitem],[class~="card"]')
+      const focus=block||primary
+      if(focus.matches('canvas,video,iframe') && !label(focus))return
+      if(!block && !link && primary===hit && (hit.childElementCount>10 || hit.querySelectorAll('a,button').length>3))return
+      if(card && card!==section && visible(card.querySelector(heading)))add(text(card.querySelector(heading),140))
+      if(focus.matches('pre') && !focus.querySelector(blocked))add(focus.innerText.trim().slice(0,8000))
+      else add(text(focus,1500)||label(focus))
+      if(primary!==focus)add(text(primary,220))
+      add(label(primary))
+      if(!block && card && card.getBoundingClientRect().height<500 && card.querySelectorAll('a[href]').length<=2){
+        const description=card.querySelector('p')
+        if(visible(description))add(text(description,450))
+      }
+    }
+  }
+  if(link){
+    const url=new URL(link.href,location.href)
+    if(!/^https?:$/.test(url.protocol))return
+    add(url.origin+url.pathname)
+  }
+  if(!link && !text(hit,1) && !label(hit) && !label(hit.closest('button,svg')))return
+  return lines.join('\n').slice(0,10000) || null
+}

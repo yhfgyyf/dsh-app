@@ -1,0 +1,31 @@
+name: Ask DSH Windows
+on:
+  push:
+    branches: [test/ask-dsh-0.5.0]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: plugins/dsh-ask-dsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.3
+      - name: Check plugin on Windows
+        run: |
+          node --test tests/*.test.mjs
+      - name: Install Chromium in the test workspace
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node node_modules/playwright-core/cli.js install chromium --no-shell
+      - name: Test WebUI, Chrome commands, context and screen crops
+        run: node tests/browser.mjs

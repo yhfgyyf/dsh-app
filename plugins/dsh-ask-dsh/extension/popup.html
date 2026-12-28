@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Ask DSH</title><link rel="stylesheet" href="style.css">
+<body class="popup">
+<header><img src="icon32.png" width="25" height="25" alt=""><strong>Ask DSH</strong>
+<button id="capture" aria-label="局部截图" title="局部截图">
+<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 12h8m-4-4v8"/></svg></button>
+<button id="settings" aria-label="设置" title="设置" aria-controls="preferences" aria-expanded="false">
+<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 3l1-1h4l1 3 2 1 3-.5 2 4-2 2v2l2 2-2 3.5-3-.5-2 1-1 3h-4l-1-3-2-1-3 .5-2-3.5 2-2v-2l-2-2 2-4 3 .5 2-1Z"/><circle cx="12" cy="12" r="3.4"/></svg></button>
+<small id="status" role="status">正在连接…</small></header>
+<section id="preferences" hidden>
+<div class="line targets" role="group" aria-label="连接到">
+<button id="desktop" aria-pressed="true">DSH Desktop</button>
+<button id="web" aria-pressed="false">WebUI</button>
+</div>
+<div id="webOptions" hidden>
+<p id="address"></p>
+<button id="bind" class="main full">连接当前 WebUI</button>
+</div>
+<div class="box" id="pair" hidden><strong>在 DSH 中核对配对码</strong><div class="line"><span id="code"></span><button class="main" id="connect">开始配对</button></div></div>
+<div id="models" hidden>
+<label for="vision">提取与翻译图片</label><select id="vision" disabled></select>
+<label for="language">翻译为</label>
+<select id="language"><option>简体中文</option><option>繁體中文</option><option>English</option><option>日本語</option><option>한국어</option><option>Français</option><option>Deutsch</option></select>
+</div>
+</section>
+<output id="error"></output>
+<script src="popup.js" type="module"></script></body></html>
