@@ -41,6 +41,11 @@ await run('iconutil', ['-c', 'icns', iconset, '-o', join(output, 'DSH.icns')]);
 const runtime = join(output, 'runtime');
 await cp(join(root, '.runtime'), runtime, { recursive: true, dereference: true });
 await slimDesktopRuntime(runtime, 'darwin', process.arch);
+// A UI-only upgrade may reuse a verified runtime from the previous build.
+const runtimePath = join(runtime, 'runtime.json');
+const metadata = JSON.parse(await readFile(runtimePath, 'utf8'));
+metadata.desktopVersion = version.version;
+await writeFile(runtimePath, JSON.stringify(metadata, null, 2) + '\n');
 // The official helper is already signed by DeepSeek. Keep its nested executables and TCC identity intact.
 const helperRoot = 'node_modules/@deepseek-ai/dsh-cua-macos/native/bin/darwin-' + process.arch;
 const receipt = JSON.parse(await readFile(join(runtime, helperRoot, 'current.json'), 'utf8'));
@@ -109,6 +114,7 @@ await run('/usr/bin/python3', [join(root, 'scripts/filter-mac-archive.py'), arch
 const extracted = join(output, 'verification');
 await run('ditto', ['-x', '-k', archive, extracted]);
 const extractedApp = join(extracted, 'DSH Desktop.app');
+assert.equal(JSON.parse(await readFile(join(extractedApp, 'Contents/Resources/runtime/runtime.json'), 'utf8')).desktopVersion, version.version);
 await run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', extractedApp]);
 assert.deepEqual(await runtimeManifest(join(extractedApp, 'Contents/Resources/runtime')), packagedRuntime, 'Archived runtime differs from the packaged runtime');
 assert.deepEqual(await readFile(join(extractedApp, 'Contents/Resources/app.asar')), await readFile(join(app, 'Contents/Resources/app.asar')), 'Archived app differs from the packaged app');
