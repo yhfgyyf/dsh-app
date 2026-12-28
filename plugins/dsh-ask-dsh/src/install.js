@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, posix, win32 } from 'node:path'
-import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 
 const name='io.dsh.ask'
 const origin='chrome-extension://aaolngmaabbdffggmiihabclplofakim/'
@@ -35,6 +35,12 @@ export function save(path,value,mode=0o600) {
   writeFileSync(part,value,{mode,flag:'wx'})
   renameSync(part,path)
 }
+// reg query uses the console code page. A .reg export preserves Unicode paths.
+export function matchesRegistration(bytes,manifest) {
+  const section=bytes.toString('utf16le').split(/^\[/m,2)[1]
+  const value=section?.match(/^@=(.*)$/m)?.[1]
+  return value?.toLowerCase()===JSON.stringify(manifest).toLowerCase()
+}
 export function install({dir,endpoint,folder,command,args,path,registry}) {
   const target=join(dir,'extension')
   const extDir=join(import.meta.dirname,'../extension')
@@ -61,10 +67,17 @@ export function install({dir,endpoint,folder,command,args,path,registry}) {
   save(manifest,JSON.stringify({name,description:'Ask DSH',path,type:'stdio',allowed_origins:[origin]},null,2))
   if(registry){
     const reg=join(process.env.SystemRoot,'System32','reg.exe')
-    const options={windowsHide:true,timeout:5000,encoding:'utf8',stdio:['ignore','pipe','ignore']}
-    let previous=''
-    try {previous=execFileSync(reg,['query',registry,'/ve'],options)}catch{}
-    if(previous && !previous.toLowerCase().includes(manifest.toLowerCase()))throw Error('Native host conflict')
-    if(!previous)execFileSync(reg,['add',registry,'/ve','/t','REG_SZ','/d',manifest,'/f'],options)
+    const options={windowsHide:true,timeout:5000,stdio:'ignore'}
+    const query=spawnSync(reg,['query',registry,'/ve'],options)
+    if(query.status===1) {
+      execFileSync(reg,['add',registry,'/ve','/t','REG_SZ','/d',manifest],options)
+    } else {
+      if(query.status!==0)throw Error('Cannot check native host')
+      const tmp=join(dir,crypto.randomUUID()+'.reg')
+      try {
+        execFileSync(reg,['export',registry,tmp],options)
+        if(!matchesRegistration(readFileSync(tmp),manifest))throw Error('Native host conflict')
+      } finally { if(existsSync(tmp))unlinkSync(tmp) }
+    }
   }
 }

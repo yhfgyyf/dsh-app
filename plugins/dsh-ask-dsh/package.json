@@ -7,13 +7,15 @@
   "exports": {
     ".": "./src/index.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "src",
     "extension",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "locale/*.json"
   ],
   "dsh": {
     "bundle": {
@@ -24,5 +26,6 @@
         "linux"
       ]
     }
-  }
+  },
+  "icon": "./extension/icon128.png"
 }

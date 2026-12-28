@@ -19,7 +19,7 @@ export async function apply(ctx) {
   const report=()=>tell({kind:'status',active,installed,count:profiles.size,error,lastContact})
   function setup() {
     try { install(paths);installed=true;error='' }
-    catch { error='无法注册本机助手，请检查浏览器 目录权限或已有的同名注册。' }
+    catch { error='无法注册本机助手，请检查浏览器目录权限或已有的同名注册。' }
     report()
   }
   function request(kind,data) {

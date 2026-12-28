@@ -22,3 +22,13 @@ test('Mac 与测试资料的本机助手注册分开',()=>{
  assert.equal(platform('darwin',{},...args).folder,'/Users/test/Library/Application Support/Google/Chrome/NativeMessagingHosts')
  assert.equal(platform('darwin',{DSH_DESKTOP_DATA_DIR:'/tmp/test'},...args).folder,'/tmp/test/chrome/NativeMessagingHosts')
 })
+test('Windows 重复注册使用 Unicode 默认值，拒绝冲突路径、相似前缀或子项',async()=>{
+  const {matchesRegistration}=await import('../src/install.js')
+  const manifest='C:\\Users\\测试 人员\\AppData\\Roaming\\DSH Desktop\\core\\ask-dsh\\io.dsh.ask.json'
+  const reg=value=>Buffer.from('\ufeffWindows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Host]\r\n'+value+'\r\n','utf16le')
+  assert(matchesRegistration(reg('@='+JSON.stringify(manifest)),manifest))
+  assert(matchesRegistration(reg('@='+JSON.stringify(manifest.toLowerCase())),manifest))
+  assert(!matchesRegistration(reg('@='+JSON.stringify(manifest+'.previous')),manifest))
+  assert(!matchesRegistration(reg('"other"='+JSON.stringify(manifest)),manifest))
+  assert(!matchesRegistration(reg('[HKEY_CURRENT_USER\\Software\\Host\\Other]\r\n@='+JSON.stringify(manifest)),manifest))
+})

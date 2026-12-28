@@ -11,8 +11,16 @@ import assert from 'node:assert/strict';
 
 export async function buildAskHost(root: string, runtime: string) {
   const host = join(runtime, 'bin/ask-dsh.exe');
-  const compiler = join(process.env.SystemRoot!, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
-  execFileSync(compiler, ['/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/out:' + host, join(root, 'scripts/AskDshHost.cs')], { windowsHide: true });
+  const vswhere = join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe');
+  const vs = execFileSync(vswhere, ['-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],{encoding:'utf8'}).trim();
+  assert(vs, 'Visual Studio C++ x64 build tools required');
+  const setup = join(vs,'VC/Auxiliary/Build/vcvars64.bat');
+  const build = mkdtempSync(join(tmpdir(),'ask-host-'));
+  const compile = join(build,'compile.cmd');
+  copyFileSync(join(root,'scripts/ask-dsh-host.c'),join(build,'ask-dsh-host.c'));
+  writeFileSync(compile, '@echo off\\r\\ncall "'+setup+'" || exit /b 1\\r\\ncl /nologo /O2 /MT /W4 /Fe:ask-dsh.exe ask-dsh-host.c /link shell32.lib /SUBSYSTEM:WINDOWS\\r\\n');
+  execFileSync(process.env.ComSpec!, ['/d','/c','compile.cmd'],{cwd:build,windowsHide:true});
+  copyFileSync(join(build,'ask-dsh.exe'),host);
   const pe = readFileSync(host);
   assert.equal(pe.readUInt16LE(pe.readUInt32LE(60) + 24 + 68), 2, 'Native host must have the GUI subsystem');
   assert.equal(spawnSync(host, ['chrome-extension://unexpected/'], {windowsHide:true}).status, 2);
