@@ -156,26 +156,15 @@ export async function act(info,tab) {
   if(info.pageUrl && info.pageUrl!==tab.url)throw Error('页面已切换，请重新选择。')
   const link=await destination()
   if(op==='text') {
-    let text=info.selectionText
-    if(!text?.trim()){
-      await verifyTab(tab)
-      const target={tabId:tab.id,frameIds:[info.frameId||0]}
-      const [frame]=await chrome.scripting.executeScript({target,func:elementQuote,args:[info.linkUrl||null,!!info.shortcut]})
-      await verifyTab(tab)
-      text=frame?.result
-      if(!text)throw Error('无法定位此内容，请划词或使用局部截图。')
-    }else if(info.frameId!==undefined) {
-      try {
-        const [selection]=await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[info.frameId]},func:()=>{
-          const s=getSelection()
-          if([s?.anchorNode,s?.focusNode,document.activeElement].some(n=>(n?.nodeType===1?n:n?.parentElement)?.closest('input,textarea,[contenteditable],[role=textbox]')))return null
-          return s?.toString()
-        }})
-        if(selection.result===null)throw Error('编辑区不支持摘录。')
-        const compact=s=>s.replace(/\s+/g,' ').trim()
-        if(selection.result && compact(selection.result)===compact(text))text=selection.result
-      }catch(e){if(e.message==='编辑区不支持摘录。')throw e}
-    }
+    await verifyTab(tab)
+    const target={tabId:tab.id,frameIds:[info.frameId||0]}
+    const [frame]=await chrome.scripting.executeScript({
+      target,func:elementQuote,args:[info.linkUrl||null,!!info.shortcut,info.selectionText||'']
+    }).catch(()=>[])
+    await verifyTab(tab)
+    if(frame?.result===false)throw Error('编辑区不支持摘录。')
+    const text=frame?.result||info.selectionText
+    if(!text?.trim())throw Error('无法定位此内容，请划词或使用局部截图。')
     const origin=source(info.frameUrl)||site
     try {await native('text',{text,site:origin},undefined,link)}
     catch(e){return panel({text,site:origin,error:e.message})}

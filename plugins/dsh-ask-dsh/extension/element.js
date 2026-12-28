@@ -1,20 +1,28 @@
 // Executed once in the frame granted by activeTab. No page listeners, network or raw HTML.
-export function elementQuote(linkUrl,shortcut=false) {
+export function elementQuote(linkUrl,shortcut=false,selected='') {
   const blocked='input,textarea,select,option,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=searchbox],[role=combobox],[hidden],[inert],[aria-hidden=true],[data-ask-dsh],script,style,template,noscript'
   const visible=el=>el && !el.closest(blocked) && el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})
   const compact=s=>(s||'').replace(/\s+/g,' ').trim()
   const selection=getSelection()
-  if(shortcut && selection?.toString().trim()){
-    if([selection.anchorNode,selection.focusNode,document.activeElement].some(n=>(n?.nodeType===1?n:n?.parentElement)?.closest(blocked)))return
-    return selection.toString().slice(0,100000)
-  }
+  const current=selection?.toString()||''
+  const element=n=>n?.nodeType===1?n:n?.parentElement
+  const cellSelector='td,th,[role=cell],[role=gridcell],[role=rowheader],[role=columnheader]'
   let root=document,hit
-  while(root){
+  if(selected || shortcut && current.trim()){
+    if([selection?.anchorNode,selection?.focusNode,document.activeElement].some(n=>element(n)?.closest(blocked)))return false
+    if(shortcut)return current.slice(0,100000)
+    if(compact(selected)===compact(current)){
+      selected=current
+      const origin=element(selection.anchorNode)?.closest('a[href],'+cellSelector)
+      if(origin?.contains(selection.focusNode))hit=origin
+    }
+  }
+  while(!hit && root){
     // A bare :hover only matches links in quirks-mode documents.
     const hovered=[...root.querySelectorAll(':not(:root):hover')].at(-1)
     if(!hovered)break
-    hit=hovered
-    root=hit.shadowRoot
+    root=hovered.shadowRoot
+    if(!root)hit=hovered
   }
   const onScreen=el=>{
     const r=el.getBoundingClientRect()
@@ -33,6 +41,12 @@ export function elementQuote(linkUrl,shortcut=false) {
   }
   if(!hit || hit.closest(blocked) || !onScreen(hit) || hit.matches('html,body,main,nav,section,form,[role=main]'))return
   const link=hit.closest('a[href]')
+  const cell=hit.closest(cellSelector)
+  // macOS may select a number on secondary click. Only enrich a complete label.
+  if(selected){
+    const whole=compact((link||cell)?.innerText)
+    if(!whole || (compact(selected)!==whole && compact(selected)!==whole.replace(/\s*[★☆]$/u,'')))return selected
+  }
   const label=el=>compact(el?.getAttribute('aria-label') || el?.getAttribute('title') || el?.getAttribute('alt')).slice(0,320)
   function text(el,limit=500){
     if(!el)return ''
@@ -52,7 +66,6 @@ export function elementQuote(linkUrl,shortcut=false) {
   const section=hit.closest('section,article,figure,[role=region]')
   const title=section?.querySelector(heading)
   if(visible(title))add(text(title,140))
-  const cell=hit.closest('td,th,[role=cell],[role=gridcell],[role=rowheader],[role=columnheader]')
   const row=cell?.closest('tr,[role=row]')
   const table=row?.closest('table,[role=table],[role=grid],[role=treegrid]')
   if(table){
