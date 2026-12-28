@@ -10,6 +10,7 @@ export function elementQuote(linkUrl,shortcut=false) {
   }
   let root=document,hit
   while(root){
+    // A bare :hover only matches links in quirks-mode documents.
     const hovered=[...root.querySelectorAll(':not(:root):hover')].at(-1)
     if(!hovered)break
     hit=hovered
@@ -58,7 +59,7 @@ export function elementQuote(linkUrl,shortcut=false) {
     const cells=r=>[...r.querySelectorAll('td,th,[role=cell],[role=gridcell],[role=rowheader],[role=columnheader]')].filter(c=>c.closest('tr,[role=row]')===r)
     const head=table.querySelector('thead tr:last-child') || table.querySelector('tr,[role=row]')
     const columns=head && head!==row?cells(head).filter(c=>c.matches('th,[role=columnheader]')):[]
-    const index=c=>Number(c.getAttribute('aria-colindex'))-1>=0?Number(c.getAttribute('aria-colindex'))-1:cells(c.closest('tr,[role=row]')).indexOf(c)
+    const index=c=>c.hasAttribute('aria-colindex')?Number(c.getAttribute('aria-colindex'))-1:cells(c.closest('tr,[role=row]')).indexOf(c)
     const col=columns.find(c=>index(c)===index(cell))
     const rowHead=row.querySelector('th[scope=row],[role=rowheader]')||cells(row)[0]
     const caption=table.querySelector('caption')
@@ -72,25 +73,26 @@ export function elementQuote(linkUrl,shortcut=false) {
     // to values by aligned column centres rather than by site-specific selectors.
     for(let node=hit,depth=0;node && depth<7 && !node.matches('main,body,section,article,nav');node=node.parentElement,depth++){
       const parent=node.parentElement
-      if(!parent || parent.children.length<2 || node.getBoundingClientRect().height>360)continue
+      if(!parent || parent.matches('body,main') || parent.children.length<2 || node.getBoundingClientRect().height>360)continue
       const top=parent.firstElementChild
       if(top===node || !top.matches('[role=row],header,[class*="head" i],[class*="label" i]'))continue
       const labels=[...top.querySelectorAll('*')].filter(n=>!n.childElementCount && visible(n) && text(n)).slice(0,16)
       if(!labels.length)continue
-      const parts=[...node.querySelectorAll('a[href],button,[role=cell],[role=gridcell]')].filter(visible)
+      let parts=[...node.querySelectorAll('a[href],button,[role=cell],[role=gridcell]')].filter(visible)
+      if(!parts.length && node.childElementCount===labels.length)parts=[...node.children].filter(visible)
       if(!parts.length || parts.length>18)continue
       const pairs=parts.map(el=>{
         const r=el.getBoundingClientRect(),cx=(r.left+r.right)/2
         const header=labels.find(l=>{const b=l.getBoundingClientRect();return cx>=b.left-4 && cx<=b.right+4})
         return {el,key:text(header,100),value:text(el,140)||label(el)}
       })
-      if(!pairs.some(p=>p.key))continue
       const active=pairs.find(p=>p.el.contains(hit) || hit.contains(p.el))
-      add(pairs.filter(p=>!p.key && p.el!==active?.el).map(p=>p.value).join(' · '))
+      if(!active || !pairs.some(p=>p.key))continue
+      add(pairs.filter(p=>!p.key).map(p=>p.value).join(' · '))
       for(const {el,key,value} of pairs){
-        if(key && (!active?.key || active.el===el))add(key+' · '+value)
+        if(key && (!active.key || active.el===el || el===parts[0]))add(key+' · '+value)
       }
-      add(label(active?.el||primary))
+      add(label(active.el))
       group=node
       break
     }

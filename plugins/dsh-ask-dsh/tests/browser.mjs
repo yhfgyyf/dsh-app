@@ -47,7 +47,9 @@ try{
     '<div>Another row</div></div></section><div id="sample"></div><main>'+
     '<table><tr><th>Name</th><th>Cost</th></tr><tr><th>A</th><td>$8</td></tr><tr><th>B</th><td>$14</td></tr></table>'+
     '<p>Read <a href="/doc">this document</a><span hidden>hidden</span><span style="opacity:0">private</span><input value="EXCLUDED"></p>'+
-    '<pre>one\n  two</pre><input type="password"><div contenteditable>private</div><a href="/same">X</a><a href="/same">Y</a></main>'
+    '<pre>one\n  two</pre><input type="password"><div contenteditable>private</div><a href="/same">X</a><a href="/same">Y</a>'+
+    '<section><div class="head" style="display:flex"><span style="width:90px">Device</span><span style="width:90px">Speed</span></div>'+
+    '<div style="display:flex"><span style="width:90px">A1</span><span id="speed" style="width:90px">60 fps</span></div></section></main>'
   await browser.route(/^https?:/,async route=>{
     const req=route.request()
     if(!req.url().startsWith(fixture+'/'))return route.abort()
@@ -98,6 +100,7 @@ try{
   for(const s of ['Model One','Latency','7.25 ms','Lower is better',fixture+'/metric'])assert(metric.includes(s),metric)
   assert.doesNotMatch(metric,/Another row|secret|private/)
   assert.equal(await quote('td',{shortcut:true}),'A · Cost · $8')
+  assert.equal(await quote('#speed',{shortcut:true}),'Device · A1\nSpeed · 60 fps')
   assert.equal(await quote('pre'),'one\n  two')
   const paragraph=await quote('p a',{linkUrl:fixture+'/doc'})
   assert.match(paragraph,/Read this document/)
@@ -131,6 +134,7 @@ try{
     await page.mouse.up()
   }
   const end=async()=>assert.equal(await worker.evaluate(()=>globalThis.outcome),'')
+  await page.locator('input[type=password]').focus()
   await popup.locator('#capture').evaluate(b=>b.click())
   await draw()
   await page.keyboard.press('Escape')
