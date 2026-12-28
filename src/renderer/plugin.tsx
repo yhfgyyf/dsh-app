@@ -7,7 +7,8 @@ import type { BrowserContext } from './sidebar-browser.tsx';
 import { UpdateIcon, UpdateScheduleSettings } from './updates.tsx';
 import { KylinChatReply } from './kylin-chat-reply.tsx';
 import { installLocalOpen } from './local-open.tsx';
-import { BrowserUseSettings } from './browser-use.tsx';
+import { AskSettings } from './ask-settings.tsx';
+import { receiver, type AskContext } from './ask-draft.ts';
 import { installDocumentPreviews } from './document-preview.tsx';
 import type { DocumentContext } from './document-preview.tsx';
 import { installPluginMarketplace } from './plugin-marketplace.tsx';
@@ -30,7 +31,7 @@ interface DesktopContext extends BrowserContext, DocumentContext {
   get(name: 'connection'): MarketplaceConnection & { state: StateSource; reconnect(): void };
   get(name: string): any;
   sessions: Parameters<typeof installContentTools>[0]['sessions'];
-  conversation: Parameters<typeof installContentTools>[0]['conversation'];
+  conversation: Parameters<typeof installContentTools>[0]['conversation'] & AskContext['conversation'];
   inputTriggers: Parameters<typeof installContentTools>[0]['inputTriggers'];
   sidebarRight: BrowserContext['sidebarRight'] & Parameters<typeof installContentTools>[0]['sidebarRight'];
   layout: { toggleSidebar(): void };
@@ -112,7 +113,7 @@ function DesktopSettings() {
   return <div className="desktop-general-settings"><div className="desktop-settings-row"><div><strong>桌面应用</strong><p>{info ? `DSH Desktop ${info.version} · 独立本机运行` : 'DSH Desktop'}</p></div><button onClick={() => { void window.dshDesktop?.showConnection(); }}>运行状态</button></div>
     <div className="desktop-settings-row"><div><strong>手机远程连接</strong><p>注册中继并扫码绑定手机。</p></div><button aria-expanded={showConnections} onClick={() => setShowConnections(!showConnections)}>管理连接</button></div>
     {showConnections && <RemoteAccessSettings />}
-    <UpdateScheduleSettings /><BrowserUseSettings /></div>;
+    <UpdateScheduleSettings /></div>;
 }
 
 /** Route menu actions to their owners; search still uses a version-pinned UI control. */
@@ -146,6 +147,21 @@ export async function apply(ctx: DesktopContext) {
   installPluginSecurityReview(ctx);
   installSessionDelete(ctx);
   installContentTools(ctx);
+  ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-ask-dsh' }, AskSettings));
+  ctx.effect(() => {
+    const receive = receiver(ctx);
+    let composing = false;
+    const start = () => { composing = true; };
+    const stop = () => { composing = false; };
+    document.addEventListener('compositionstart', start, true);
+    document.addEventListener('compositionend', stop, true);
+    const off = window.dshDesktop?.onAskDraft(data => composing ? {ok:false,error:'输入法正在组字，请完成输入后重试。'} : receive(data));
+    return () => {
+      document.removeEventListener('compositionstart', start, true);
+      document.removeEventListener('compositionend', stop, true);
+      off?.();
+    };
+  }, 'Ask DSH: receive drafts');
   installTaskNotificationNavigation(ctx);
   // Configuration stays available while the collaboration workspace is disabled.
   ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: 'dsh-p2p-collab' }, RemoteAccessSettings));

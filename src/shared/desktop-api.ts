@@ -6,6 +6,7 @@ import type { BrowserUseState } from './browser-use.ts';
 import type { ContentFindAction, ContentFindState } from './content-find.ts';
 import type { DesktopBoot } from './dsh-boot.ts';
 
+export type AskStatus = {active: boolean; count: number; installed: boolean; lastContact: number; error?: string};
 export type DesktopCommand = 'new-session' | 'search' | 'find-content' | 'settings' | 'sidebar' | 'details';
 
 export type DesktopInfo = {
@@ -28,6 +29,8 @@ export interface DesktopAPI {
   getRemoteState(): Promise<RemoteState>;
   remoteAction(action: RemoteAction): Promise<RemoteState>;
   onRemoteState(listener: (state: RemoteState) => void): () => void;
+  askStatus(action: 'state' | 'setup' | 'forget'): Promise<AskStatus>;
+  onAskDraft(listener: (material: import('../renderer/ask-draft.ts').AskMaterial) => {ok: boolean; error?: string}): () => void;
   getBrowserUseState(): Promise<BrowserUseState>;
   setBrowserUseEnabled(enabled: boolean): Promise<BrowserUseState>;
   saveBrowserUseToken(token: string | null): Promise<BrowserUseState>;

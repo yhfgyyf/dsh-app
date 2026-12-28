@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Ask DSH</title><link rel="stylesheet" href="style.css">
+<body class="popup"><header><img src="icon32.png" width="26" height="26"><strong>Ask DSH</strong><small id="status">正在连接…</small></header>
+<section class="box" id="pair" hidden><strong>连接本机 DSH</strong><p>在 DSH 中核对配对码。配对仅用于摘录和读图，不会授予浏览器控制权。</p><div class="line"><span id="code"></span><button class="main" id="connect">开始配对</button></div></section>
+<button id="quote" class="main full">引用选中文字</button>
+<button id="crop" class="full">框选截图</button>
+<label><input type="checkbox" id="enable"> 在此网站显示划词按钮</label>
+<output id="error"></output><hr>
+<p>提问仅加入 DSH 草稿。图片右键菜单可提取文字、翻译或提问。</p>
+<button class="full" id="test">测试连接</button>
+<button class="full" id="reset" hidden>清除读图授权</button>
+<script src="popup.js" type="module"></script></body></html>

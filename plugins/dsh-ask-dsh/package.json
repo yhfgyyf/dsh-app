@@ -1,0 +1,28 @@
+{
+  "name": "dsh-ask-dsh",
+  "version": "0.1.1",
+  "description": "Ask DSH · 从浏览器引用文字、图片和框选区域，提取或翻译图片文字，管理浏览器操作。",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "extension",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "darwin",
+        "win32",
+        "linux"
+      ]
+    }
+  }
+}

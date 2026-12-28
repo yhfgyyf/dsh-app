@@ -23,6 +23,16 @@ const api: DesktopAPI = {
     ipcRenderer.on('desktop:remote-state', callback);
     return () => ipcRenderer.removeListener('desktop:remote-state', callback);
   },
+  askStatus: action => ipcRenderer.invoke('desktop:ask-status', action),
+  onAskDraft: listener => {
+    const callback = (_event: unknown, ticket: string, data: import('../renderer/ask-draft.ts').AskMaterial) => {
+      let result: {ok: boolean; error?: string} = {ok:false,error:'主会话尚未就绪，请重试。'};
+      try { result = listener(data); } finally { void ipcRenderer.invoke('desktop:ask-answer', ticket, result); }
+    };
+    ipcRenderer.on('desktop:ask-draft', callback);
+    void ipcRenderer.invoke('desktop:ask-ready', true);
+    return () => { ipcRenderer.off('desktop:ask-draft', callback); void ipcRenderer.invoke('desktop:ask-ready', false); };
+  },
   getBrowserUseState: () => ipcRenderer.invoke('desktop:browser-use-state'),
   setBrowserUseEnabled: enabled => ipcRenderer.invoke('desktop:browser-use-enabled', enabled),
   saveBrowserUseToken: token => ipcRenderer.invoke('desktop:browser-use-token', token),

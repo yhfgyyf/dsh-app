@@ -75,57 +75,30 @@ async function run(event) {
   await finishOnboarding();
   // Both fixture runs use a default workspace. The empty workspace chooser
   // also renders briefly before its session is ready, so it is not a ready signal.
-  // The first blank-session onboarding step can arrive after its composer. The
-  // upstream coordinator then closes Settings even when native onboarding renders
-  // nothing. Reopen through the actual account menu if that startup transition wins.
-  await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
-  const selector = '.desktop-browser-use-settings [role="switch"]';
+  const selector = '[data-ask-dsh] .desktop-browser-use-settings [role="switch"]';
+  host.send('desktop:command', 'settings');
+  await until(() => js("!!document.querySelector('.desktop-general-settings')"), 'General settings missing');
+  assert.equal(await js("document.querySelector('.desktop-browser-use-settings') === null"), true);
+  host.send('desktop:command', 'settings');
+  await until(() => js("!document.getElementById('root').inert && !document.querySelector('.desktop-general-settings')"), 'Settings did not close');
   await until(() => js(`(() => {
-    const foreground = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="menu"]')).at(-1);
-    if (foreground?.dataset.shortcutModal === 'settings'
-      && document.querySelector(${JSON.stringify(selector)})) return true;
-    const settings = Array.from(document.querySelectorAll('button[role="menuitem"]')).find(button =>
-      Array.from(button.querySelectorAll('span')).some(span => ['设置', 'Settings'].includes(span.textContent)));
-    if (settings) { settings.click(); return false; }
-    if (foreground || document.getElementById('root')?.inert) return false;
-    window.__browserSettingsOpenAttempts = (window.__browserSettingsOpenAttempts ?? 0) + 1;
-    const trigger = document.querySelector('button.VOzbGW_trigger');
-    if (trigger) { trigger.click(); return false; }
-    document.querySelector('button[aria-label="账号菜单"], button[aria-label="Account menu"]').click();
-    return false;
-  })()`), 'Settings did not become the foreground dialog');
-  report.settingsOpenAttempts = await js('window.__browserSettingsOpenAttempts');
-  await js(`(() => {
-    window.__browserSettingsTransitions = [];
-    const record = () => {
-      const state = JSON.stringify({ inert: document.getElementById('root')?.inert,
-        viewport: { width: innerWidth, height: innerHeight },
-        sidebarCollapsed: document.querySelector('[data-sidebar-collapsed]')?.dataset.sidebarCollapsed,
-        modals: Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="menu"]'))
-          .map(el => ({ role: el.getAttribute('role'), scope: el.dataset.shortcutModal ?? null })) });
-      if (window.__browserSettingsTransitions.at(-1) !== state) window.__browserSettingsTransitions.push(state);
-    };
-    record();
-    window.__browserSettingsObserver = new MutationObserver(record);
-    window.__browserSettingsObserver.observe(document.body, { subtree: true, childList: true, attributes: true });
-  })()`);
-  host.send('desktop:command', 'settings');
-  // A contributed row can unmount before its dialog or an account menu. The
-  // native command correctly yields to those modal owners, so wait for the shell.
-  await until(() => js(`document.getElementById('root')?.inert === false
-    && !document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]')`), 'The native Settings command did not close Settings');
-  host.send('desktop:command', 'settings');
-  await until(() => js(`!!document.querySelector(${JSON.stringify(selector)})`), 'The native Settings command did not reopen Settings');
-  report.settingsTransitions = await js('window.__browserSettingsObserver.disconnect(); window.__browserSettingsTransitions');
-  report.checks.push('The account menu opens Settings and the native Settings command closes and reopens the official Settings dialog');
+    const find = pattern => Array.from(document.querySelectorAll('button')).find(b=>pattern.test(b.getAttribute('aria-label') || b.innerText.trim()));
+    const panel=document.querySelector('[data-plugin-panel]');
+    if(!panel){find(/^(插件|Plugins)$/)?.click();return false}
+    const row=panel.querySelector('[data-plugin-package="dsh-ask-dsh"] button');
+    if(!row){find(/更多插件|展开全部|Show more/)?.click();return false}
+    if (!panel.querySelector('[data-plugin-detail="dsh-ask-dsh"]'))row.click();
+    return !!document.querySelector('${selector}');
+  })()`), 'Ask DSH plugin settings did not open');
+  report.checks.push('Browser Use appears in Ask DSH only, not General');
   await js(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'})`);
   const state = () => js(`(() => { const b=document.querySelector(${JSON.stringify(selector)});return {enabled:b.getAttribute('aria-checked'),busy:b.disabled}; })()`);
   await until(async () => !(await state()).busy, 'Browser switch did not settle');
   assert.equal((await state()).enabled, restore ? 'true' : 'false');
-  assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).closest('[role="dialog"]') !== null`), true);
+  assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).closest('[data-plugin-detail]') !== null`), true);
   assert.equal(await js("document.querySelector('.desktop-titlebar [aria-label=\"浏览器操作\"]') === null"), true);
   assert.equal(await js(`document.querySelector(${JSON.stringify(selector)}).className`), 'desktop-browser-use-switch');
-  report.checks.push(restore ? 'A new app/core process restores the enabled preference' : 'Settings contains Browser Use and defaults off');
+  report.checks.push(restore ? 'A new app/core process restores the enabled preference' : 'Ask DSH contains Browser Use and defaults off');
   for (const invalid of [{ ...event, sender: {} }, { ...event, senderFrame: { url: 'https://untrusted.invalid/' } }]) {
     await assert.rejects(Promise.resolve().then(() => handlers.get('desktop:browser-use-enabled')(invalid, true)));
     await assert.rejects(Promise.resolve().then(() => handlers.get('desktop:browser-use-token')(invalid, 'fixture-rejected-extension-token')));
@@ -143,8 +116,7 @@ async function run(event) {
   const window = BrowserWindow.fromWebContents(host);
   window.show(); window.focus(); host.focus();
   await until(() => js('document.hasFocus()'), 'Settings window could not receive keyboard focus');
-  // The optional credential step can appear after its provider readiness request finishes.
-  await finishOnboarding();
+  await until(() => js("!document.getElementById('root').inert && !!document.querySelector('[data-ask-dsh] .desktop-browser-use-connect')"), "Plugin config not ready");
   await js("document.querySelector('.desktop-browser-use-connect').click()");
   await until(() => js("!!document.querySelector('#desktop-browser-use-token')"), 'Credential form missing');
   await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');

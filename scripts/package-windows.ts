@@ -1,3 +1,4 @@
+import { buildAskHost } from './build-ask-host.ts';
 import { packager } from '@electron/packager';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { spawn, execFileSync } from 'node:child_process';
@@ -23,6 +24,7 @@ await writeFile(join(staging, 'package.json'), JSON.stringify({ name: pkg.name, 
 await cp(join(root, '.runtime'), runtime, { recursive: true, dereference: true });
 await slimDesktopRuntime(runtime, 'win32', 'x64');
 assert.match(execFileSync(join(runtime, 'bin/node.exe'), ['--version'], { encoding: 'utf8' }), /^v24\./);
+await buildAskHost(root, runtime);
 const [app] = await packager({ extraResource: [runtime], dir: staging, name: 'DSH Desktop', executableName: 'DSH Desktop', appVersion: pkg.version, buildVersion: pkg.version, platform: 'win32', arch: 'x64', electronVersion: pkg.devDependencies.electron, out: output, asar: true, prune: false, icon: join(root, 'assets/icon.ico'), appCopyright: 'Independent desktop client for DeepSeek Harness', win32metadata: { CompanyName: 'yhfgyyf', FileDescription: 'DSH Desktop', ProductName: 'DSH Desktop' } });
 const packagedRuntime = await runtimeManifest(join(app, 'resources/runtime'));
 assert.deepEqual(packagedRuntime, await runtimeManifest(runtime), 'Packaged runtime differs from the verified packaging copy');

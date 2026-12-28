@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Ask DSH",
+  "version": "0.1.0",
+  "description": "选中文字或图片，加入 DSH 草稿。在浏览器里提取、翻译图片文字。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtTJjfkpFs0sT2zfkVT+KOwAGgskhMy9dJYh/KHi5hlvFgubp9auE2ibe5QB25Q6YSWWTZtSDO3HvQ3qAXvWCtW05Xgf5DzkMMi5YrLqr7yqfvEyqALxkAnAk8n/L72ItqIucq2XBjmA+vZBRWPfnl0iWe/pR2b4XrnTkaIaB3rBUzKTpz3PGftvLxX6Twn5+W2KDxd6V22kRke9YSBRSlch9wcQLjXWoKUUWiXh2kgIy7flwd/gF/zxLgtD5MNO5T886TS5758GbuHTiSiD65aOCQ4aj8mDQ/iN4IzmssHkwzK0Y3oyYC/VJdDz9o4WSNlqgS6fQSRtCuoOapIwrtwIDAQAB",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "Ask DSH",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "scripting",
+    "storage",
+    "nativeMessaging"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icon32.png"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
+}

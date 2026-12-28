@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {receiver} from '../../../src/renderer/ask-draft.ts'
+import {bridge} from '../src/bridge.js'
+const id=crypto.randomUUID(), secret='a'.repeat(64)
+function fixture(){
+ let owner='main', released=0, calls=[], state={phase:'plain',draftRev:4,draft:'保留原文',attachmentIds:['existing']}
+ const input={state:{getSnapshot:()=>state},insertQuote:(...a)=>!!calls.push(a),focus(){},addAttachments:ids=>!!calls.push(ids)}
+ const conversation={input:{for:()=>input},createDrafts:()=>[{id:'new'}],releaseDraftAttachments(){released++}}
+ const send=receiver({sidebarRight:{mounted:{getSnapshot:()=>owner}},sessions:{scope:()=>input},conversation})
+ return {send,calls,state,input,change:()=>owner='other',released:()=>released}
+}
+test('引用只追加到主会话，保留来源、原草稿、附件且重试不重复',()=>{
+ const {send,calls,state}=fixture()
+ const req={id,op:'text',text:'正文\nHello',site:'sample.test'}
+ assert.ok(send(req).ok);assert.ok(send(req).ok)
+ assert.equal(calls.length,1);assert.equal(calls[0][0],req.text);assert.equal(calls[0][1].title,req.site)
+ assert.equal(state.draft,'保留原文');assert.deepEqual(state.attachmentIds,['existing'])
+})
+test('图片准备期间切会话、编辑或提交，均拒绝旧请求',()=>{
+ for(const cause of ['switch','edit','lock']){
+ const {send,calls,state,change}=fixture()
+ assert.ok(send({id,op:'reserve'}).ok)
+ if(cause==='switch')change();else if(cause==='edit')state.draftRev++;else state.phase='sending'
+ assert.equal(send({id,op:'image',data:'iVBORw0KGgo=',mime:'image/png'}).ok,false)
+ assert.equal(calls.length,0)
+ }
+})
+test('只添加图片，万一被拒绝清理本次暂存',()=>{
+ for(const success of [true,false]){
+ const {send,input,released,calls}=fixture()
+ if(!success)input.addAttachments=()=>false
+ assert.ok(send({id,op:'reserve'}).ok)
+ assert.equal(send({id,op:'image',data:'iVBORw0KGgo=',mime:'image/png'}).ok,success)
+ assert.equal(released(),success?0:1);assert.deepEqual(calls,success?[['new']]:[])
+ }
+})
+test('配对、校验、拒绝未授权请求、重复请求和隐式调用',async()=>{
+ let paired=false, forwarded=[], count=0
+ const handle=bridge({authorize:key=>paired&&key===secret,pair:async()=>paired=true,forward:async req=>{forwarded.push(req);return {ok:true}},vision:async()=>{count++;return {ok:true}}})
+ const req={secret,id,op:'text',text:'原文',site:'test.example'}
+ assert.equal((await handle(req)).ok,false);assert.equal(forwarded.length,0)
+ assert.ok((await handle({secret,id:crypto.randomUUID(),op:'pair'})).ok)
+ assert.ok((await handle(req)).ok);assert.ok((await handle(req)).ok)
+ assert.equal(forwarded.length,1);assert.equal(forwarded[0].secret,undefined)
+ for(const invalid of [{op:'execute'},{op:'image',data:'notAnImage',mime:'image/png'},{op:'ocr'},{op:'translate'},{text:' '},{text:'x'.repeat(100001)}]){
+ assert.equal((await handle({...req,...invalid,id:crypto.randomUUID()})).ok,false)}
+ assert.equal(count,0);assert.equal(forwarded.length,1)
+})

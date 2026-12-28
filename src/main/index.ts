@@ -69,6 +69,34 @@ else {
   let browser: SidebarBrowser | undefined;
   let updates: DesktopUpdates;
   let browserUse: DesktopBrowserUse;
+  let askState: import('../shared/desktop-api.ts').AskStatus = {active:false,installed:false,count:0,lastContact:0};
+  let askReady = false;
+  const askOutstanding = new Map<string, string>();
+  function askReply(ticket: string, result: unknown) {
+    if (runtime.child?.connected) runtime.child.send({type:'ask-dsh-reply',ticket,result});
+  }
+  async function askEvent({kind, ticket, data, active, installed, count, lastContact, error}: any) {
+    if (kind === 'status') {
+      const changed = askState.active !== active;
+      askState = {active, installed, count, lastContact, error};
+      if (changed && runtime.ready) await browserUse.setEnabled(active && preferences.browserUseEnabled);
+      return;
+    }
+    if (!askState.active || typeof ticket !== 'string') return;
+    if (kind === 'pair' && /^[A-F0-9]{6}$/.test(data)) {
+      restoreWindow();
+      const answer = await dialog.showMessageBox({type:'question', buttons:['取消','允许配对'], cancelId:0, defaultId:0,
+        message:'允许 Ask DSH 连接此电脑？',detail:'请核对浏览器显示的配对码 ' + data + '。配对后可以添加草稿及请求图片识别，不会开启浏览器操作。'});
+      askReply(ticket, {ok:answer.response===1});
+    } else if (kind === 'draft' && ['text','image','reserve'].includes(data?.op)) {
+      const until = Date.now()+10000;
+      while (!askReady && Date.now()<until && askState.active) await new Promise(resolve=>setTimeout(resolve,100));
+      if (!window || !askReady || !askState.active) return askReply(ticket,{ok:false,error:'请打开 DSH 主会话后重试。'});
+      askOutstanding.set(ticket,data.op);
+      setTimeout(()=>askOutstanding.delete(ticket),15000);
+      window.webContents.send('desktop:ask-draft',ticket,data);
+    }
+  }
   let contentFind: ContentFindWindow | undefined;
   let taskNotifications: TaskNotifications;
   let notificationTarget: string | null = null;
@@ -243,7 +271,7 @@ else {
     try {
       const running = runtime.ready !== undefined;
       const ready = await runtime.start();
-      if (!running) await browserUse.setEnabled(preferences.browserUseEnabled);
+      if (!running) await browserUse.setEnabled(askState.active && preferences.browserUseEnabled);
       preferences.endpoint = ready.endpoint;
       if (!running) void remoteAccess.ready();
       const ses = session.fromPartition('persist:dsh');
@@ -320,10 +348,31 @@ else {
       updateTaskFocus(); taskNotifications.setView(value ?? undefined);
     });
     handle('desktop:notification-target', () => { const target = notificationTarget; notificationTarget = null; return target; });
+    handle('desktop:ask-ready', ready => { askReady = ready === true; });
+    handle('desktop:ask-answer', (ticket, result) => {
+      const op = askOutstanding.get(ticket);
+      if (!op || typeof result?.ok !== 'boolean') return;
+      askOutstanding.delete(ticket);
+      if (result.ok && op !== 'reserve') restoreWindow();
+      askReply(ticket, {ok:result.ok,error:typeof result.error === 'string' ? result.error.slice(0,180) : undefined});
+    });
+    handle('desktop:ask-status', async action => {
+      if (askState.active && (action === 'setup' || action === 'forget') && runtime.child?.connected) {
+        const before = askState;
+        runtime.child.send({type:'ask-dsh-reply',action});
+        for (let i=0; i<80 && before===askState; i++) await new Promise(r=>setTimeout(r,50));
+        if (action==='setup' && askState.installed) {
+          const problem = await shell.openPath(join(app.getPath('userData'),'core/ask-dsh/extension'));
+          if (problem) throw Error(problem);
+        }
+      }
+      return askState;
+    });
     handle('desktop:browser-use-state', () => browserUse.state);
     handle('desktop:browser-use-token', value => browserUse.saveExtensionToken(value));
     handle('desktop:browser-use-enabled', async value => {
       if (typeof value !== 'boolean') throw new Error('浏览器操作开关值无效。');
+      if (value && !askState.active) throw new Error('请先启用 Ask DSH。');
       const state = await browserUse.setEnabled(value);
       preferences.browserUseEnabled = state.enabled;
       await preferencesFile.save(preferences);
@@ -391,6 +440,7 @@ else {
     catch { connectionError = '已有桌面配置无法读取，原文件已保留。'; }
     whale = new WhaleCompanion(() => window, restoreWindow);
     runtime = new DesktopRuntime({
+      askEvent: event => { void askEvent(event).catch(()=>askReply(event.ticket,{ok:false})); },
       runtimeRoot, textures: textures?.channel,
       entry: join(runtimeRoot, 'app/index.ts'),
       home: join(app.getPath('userData'), 'core'),
@@ -411,6 +461,7 @@ else {
         if (!quitting) taskNotifications.receive({ kind: 'runtime-interrupted' });
         connected = false;
         remoteAccess?.update({ status: 'error', error: 'DSH 核心已退出，远程连接已断开。' });
+        askState.active = false;
         browserUse?.disconnected();
         if (!quitting) void showConnection('DSH 核心已退出，请重新启动。');
       },
