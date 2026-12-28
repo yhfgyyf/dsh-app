@@ -3,6 +3,7 @@ import {join} from 'node:path'
 import {existsSync,readFileSync,unlinkSync} from 'node:fs'
 import {location,install,save} from './install.js'
 import {bridge,fingerprint} from './bridge.js'
+import {questions} from './questions.js'
 import {catalog,readImage} from './vision.js'
 
 export const inject=['llm','attachments']
@@ -16,6 +17,7 @@ export async function apply(ctx) {
   const shutdown=new AbortController()
   let installed=false, error='', active=true, lastContact=0
   const tell=event=>{if(process.connected)process.send({type:'ask-dsh',...event})}
+  const chat=questions(ctx,tell)
   const report=()=>tell({kind:'status',active,installed,count:profiles.size,error,lastContact})
   function setup() {
     try { install(paths);installed=true;error='' }
@@ -42,10 +44,15 @@ export async function apply(ctx) {
       profiles.add(key);save(file,JSON.stringify([...profiles]));lastContact=Date.now();report();return true
     },
     forward:data=>request('draft',data),
+    async question(data) {
+      if(process.env.DSH_ASK_WINDOW!=='1')return {ok:false,error:'独立提问窗口需要 DSH Desktop 0.1.70 或更新版本。'}
+      return chat.open({...data,models:await catalog(ctx)},value=>request('question',value))
+    },
     models:()=>catalog(ctx),
     vision:req=>readImage(ctx,req,shutdown.signal),
   })
   function message(msg) {
+    if(msg?.type==='ask-dsh-chat')return void chat.act(msg)
     if(msg?.type!=='ask-dsh-reply')return
     if(msg.action==='setup')setup()
     if(msg.action==='forget'){
@@ -80,6 +87,7 @@ export async function apply(ctx) {
   else report()
   ctx.effect(()=>()=>{
     active=false
+    chat.dispose()
     shutdown.abort()
     process.off('message',message)
     for(const finish of tasks.values())finish({ok:false})

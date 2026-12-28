@@ -1,7 +1,7 @@
 {
   "name": "dsh-ask-dsh",
-  "version": "0.1.1",
-  "description": "Ask DSH · 从浏览器引用文字、图片和框选区域，提取或翻译图片文字，管理浏览器操作。",
+  "version": "0.2.0",
+  "description": "Ask DSH · 划词在独立窗口提问，提取文字、翻译图片、添加图片到草稿，管理浏览器操作。",
   "type": "module",
   "main": "src/index.js",
   "exports": {

@@ -25,7 +25,7 @@ export function AskSettings() {
       <button disabled={!state?.active} onClick={() => void update('setup')}>{state?.installed ? '打开扩展目录' : '安装到' + browser}</button>
     </div>
     <p>在{browser}的扩展程序管理页开启开发者模式，选择「加载已解压的扩展程序」，选取打开的 extension 目录。点击工具栏的 Ask DSH，核对配对码。</p>
-    <p>摘录只加入主会话草稿。提取和翻译需单独同意使用识图模型。浏览器操作另行授权。</p>
+    <p>划词会打开无工作目录的临时窗口，图片提问只添加附件。可在浏览器扩展的设置中选择模型。提取和翻译需单独同意使用识图模型。浏览器操作另行授权。</p>
     {!!state?.count && <button onClick={() => { if (confirm('解除所有浏览器资料的配对？已加入的草稿不会改变。')) void update('forget'); }}>解除配对</button>}
     {(error || state?.error) && <p role="alert">{error || state?.error}</p>}
     <BrowserUseSettings />

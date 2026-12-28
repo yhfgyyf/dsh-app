@@ -1,12 +1,16 @@
 import {native,source} from './api.js'
+import {imageBounds} from './image-area.js'
 chrome.runtime.onInstalled.addListener(async()=>{
   await chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
+  const old=await chrome.scripting.getRegisteredContentScripts()
+  const ids=old.filter(item=>item.js?.includes('selection.js')).map(item=>item.id)
+  if(ids.length)await chrome.scripting.unregisterContentScripts({ids})
   await chrome.contextMenus.removeAll()
   const add=(id,title,contexts=['image'],parentId)=>chrome.contextMenus.create({id,title,contexts,parentId})
   add('text','Ask DSH',['selection'])
   add('picture','Ask DSH')
   add('ocr','提取文字',['image'],'picture')
-  add('translate','翻译图片文字',['image'],'picture')
+  add('translate','翻译图片',['image'],'picture')
   chrome.contextMenus.create({id:'separator',type:'separator',contexts:['image'],parentId:'picture'})
   add('image','提问',['image'],'picture')
 })
@@ -24,7 +28,7 @@ async function verifyTab(tab){
   if(now?.id!==tab.id || now.url!==tab.url) throw Error('页面已切换，请重新选择。')
 }
 export async function encode(blob,crop){
-  if(blob.size>25*1024*1024 || !/^image\/(jpeg|png|webp|avif|gif|bmp)$/.test(blob.type))throw Error('无法读取该图片，请在工具栏中框选截图。')
+  if(blob.size>25*1024*1024 || !/^image\/(jpeg|png|webp|avif|gif|bmp)$/.test(blob.type))throw Error('无法读取该图片，请重新选择范围。')
   const image=await createImageBitmap(blob)
   try {
     const area=crop?{
@@ -42,22 +46,36 @@ export async function encode(blob,crop){
     return {mime:out.type,data:btoa(raw)}
   } finally {image.close()}
 }
-async function readPicture(url) {
-  if(!/^(https?:|data:image\/)/i.test(url))throw Error('原图受保护。请点工具栏的 Ask DSH → 框选截图。')
-  try {
-    const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
-    if(!res.ok)throw Error()
-    return await encode(await res.blob())
-  } catch {throw Error('无法读取原图。请点工具栏的 Ask DSH → 框选截图。')}
-}
-async function cropScreen(tab){
-  const [{result:box}]=await chrome.scripting.executeScript({target:{tabId:tab.id},files:['crop.js']})
-  if(!box)return
+async function readPicture(info,tab) {
+  const url=info.srcUrl
+  if(!url)throw Error('请在图片上使用右键菜单。')
+  if(url.startsWith("data:image/") || /^https?:/i.test(url)){
+    try {
+      const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)})
+      if(res.ok && Number(res.headers.get('content-length')||0)<=25*1024*1024)
+        return {pic:await encode(await res.blob())}
+    } catch { /* CDN access may be restricted even when the image is visible. */ }
+  }
+  await verifyTab(tab)
+  const target={tabId:tab.id}
+  async function locate(){
+    if(info.frameId)return null
+    const [area]=await chrome.scripting.executeScript({target,func:imageBounds,args:[url]})
+    return area?.result
+  }
+  const bounds=await locate()
+  let box=bounds
+  if(!box){
+    // An iframe, a clipped image or several visible copies need an explicit crop.
+    const [region]=await chrome.scripting.executeScript({target,files:['crop.js']})
+    box=region?.result
+    if(!box)return null
+  }
   await verifyTab(tab)
   const whole=await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'})
   await verifyTab(tab)
-  const pic=await encode(await (await fetch(whole)).blob(),box)
-  await panel({pic,op:'crop',site:source(tab.url)})
+  if(bounds && JSON.stringify(bounds)!==JSON.stringify(await locate()))throw Error('图片位置变化，请重新选择。')
+  return {pic:await encode(await (await fetch(whole)).blob(),box),cropped:true}
 }
 async function notify(tab) {
   await chrome.action.setBadgeBackgroundColor({tabId:tab.id,color:'#187457'})
@@ -84,12 +102,13 @@ export async function act(info,tab) {
     }
     try {await native('text',{text,site})}
     catch(e){return panel({text,site,error:e.message})}
-  } else if(op==='crop') return cropScreen(tab)
-  else if(['ocr','translate','image'].includes(op)) {
+  } else if(['ocr','translate','image'].includes(op)) {
     const id=crypto.randomUUID()
     if(op==='image')await native('reserve',{},id)
-    const pic=await readPicture(info.srcUrl)
-    if(op!=='image') return panel({pic,op,site})
+    const image=await readPicture(info,tab)
+    if(!image)return
+    const {pic}=image
+    if(op!=='image') return panel({...image,op,site})
     try {await native('image',pic,id)}
     catch(e){return panel({pic,op:'crop',site,error:e.message})}
   } else throw Error('操作无效。')
@@ -97,15 +116,3 @@ export async function act(info,tab) {
   return true
 }
 chrome.contextMenus.onClicked.addListener((info,tab)=>{void act(info,tab).catch(e=>panel({error:e.message}))})
-chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
-  if(sender.id!==chrome.runtime.id)return
-  const extension=sender.url?.startsWith(chrome.runtime.getURL(''))
-  if(!extension && (!sender.tab || msg?.op!=='text'))return
-  const tab=extension?msg.tab:sender.tab
-  if(!tab)return
-  act({menuItemId:msg.op,selectionText:msg.text},tab).then(()=>reply({ok:true}),err=>{
-    if(msg.op==='crop')void panel({error:err.message})
-    reply({ok:false,error:err.message})
-  })
-  return true
-})

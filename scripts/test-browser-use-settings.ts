@@ -9,7 +9,7 @@ const profile = join(data, 'core/profiles/desktop');
 await mkdir(profile, { recursive: true });
 await cp(join(root, 'plugins/dsh-ask-dsh'), join(profile, 'node_modules/dsh-ask-dsh'), {recursive:true});
 await writeFile(join(profile,'package.json'), JSON.stringify({
-  name: 'dsh-profile-desktop', private: true, dependencies: {'dsh-ask-dsh':'0.1.1'},
+  name: 'dsh-profile-desktop', private: true, dependencies: {'dsh-ask-dsh':'0.2.0'},
   dsh:{profile:{bundles:['@deepseek-ai/dsh-base','dsh-desktop-surface','dsh-ask-dsh']}},
 }));
 const electron = createRequire(import.meta.url)('electron');

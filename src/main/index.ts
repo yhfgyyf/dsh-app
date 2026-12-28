@@ -1,3 +1,4 @@
+import { AskWindows } from './ask-window.ts';
 import { WhaleCompanion } from './whale-companion.ts';
 import { createDesktopSharedTextures } from '../../vendor/harness-desktop/apps/desktop/src/shared-texture/main.ts';
 import { DESKTOP_IPC } from '../../vendor/harness-desktop/apps/desktop/src/ipc.ts';
@@ -70,6 +71,9 @@ else {
   let updates: DesktopUpdates;
   let browserUse: DesktopBrowserUse;
   let askState: import('../shared/desktop-api.ts').AskStatus = {active:false,installed:false,count:0,lastContact:0};
+  const questions = new AskWindows(message => {
+    if (runtime.child?.connected) runtime.child.send({type:'ask-dsh-chat', ...message});
+  });
   let askReady = false;
   const askOutstanding = new Map<string, string>();
   function askReply(ticket: string, result: unknown) {
@@ -78,17 +82,26 @@ else {
   async function askEvent({kind, ticket, data, active, installed, count, lastContact, error}: any) {
     if (kind === 'status') {
       const changed = askState.active !== active;
+      if (!active) questions.closeAll();
       askState = {active, installed, count, lastContact, error};
       if (changed && runtime.ready) await browserUse.setEnabled(active && preferences.browserUseEnabled);
       return;
     }
-    if (!askState.active || typeof ticket !== 'string') return;
+    if (!askState.active) return;
+    if (kind === 'chat') return questions.update(data);
+    if (typeof ticket !== 'string') return;
+    if (kind === 'question') {
+      await questions.open(data);
+      return askReply(ticket,{ok:true});
+    }
+    if (kind === 'draft' && data?.op === 'text')
+      return askReply(ticket,{ok:false,error:'请更新 Ask DSH 插件至 0.2.0，以使用独立提问窗口。'});
     if (kind === 'pair' && /^[A-F0-9]{6}$/.test(data)) {
       restoreWindow();
       const answer = await dialog.showMessageBox({type:'question', buttons:['取消','允许配对'], cancelId:0, defaultId:0,
-        message:'允许 Ask DSH 连接此电脑？',detail:'请核对浏览器显示的配对码 ' + data + '。配对后可以添加草稿及请求图片识别，不会开启浏览器操作。'});
+        message:'允许 Ask DSH 连接此电脑？',detail:'请核对浏览器显示的配对码 ' + data + '。配对后可以打开独立提问窗口、添加图片草稿及请求图片识别，不会开启浏览器操作。'});
       askReply(ticket, {ok:answer.response===1});
-    } else if (kind === 'draft' && ['text','image','reserve'].includes(data?.op)) {
+    } else if (kind === 'draft' && ['image','reserve'].includes(data?.op)) {
       const until = Date.now()+10000;
       while (!askReady && Date.now()<until && askState.active) await new Promise(resolve=>setTimeout(resolve,100));
       if (!window || !askReady || !askState.active) return askReply(ticket,{ok:false,error:'请打开 DSH 主会话后重试。'});
@@ -148,6 +161,7 @@ else {
   }
 
   function sendCommand(command: DesktopCommand) {
+    if (questions.focused()) return;
     if (window && !window.isDestroyed() && isEndpointDocument(window.webContents.getURL(), preferences.endpoint)) {
       const browserId = command === 'find-content' ? browser?.focusedId() : undefined;
       if (browserId) window.webContents.focus();
@@ -461,6 +475,7 @@ else {
         if (!quitting) taskNotifications.receive({ kind: 'runtime-interrupted' });
         connected = false;
         remoteAccess?.update({ status: 'error', error: 'DSH 核心已退出，远程连接已断开。' });
+        questions.closeAll();
         askState.active = false;
         browserUse?.disconnected();
         if (!quitting) void showConnection('DSH 核心已退出，请重新启动。');
@@ -503,6 +518,7 @@ else {
     if (quitting || !preferencesFile) return;
     event.preventDefault();
     quitting = true;
+    questions.closeAll();
     whale?.close();
     taskNotifications?.dispose();
     updates?.stop();

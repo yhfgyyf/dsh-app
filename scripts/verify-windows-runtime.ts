@@ -11,7 +11,7 @@ import { runtimeManifest } from './runtime-manifest.ts';
 const [installed, packaged] = process.argv.slice(2);
 if (!installed || !packaged) throw new Error('Expected installed and packaged directories');
 assert.deepEqual(await readFile(join(installed, 'resources/app.asar')), await readFile(join(packaged, 'resources/app.asar')));
-for (const path of ['dist/renderer/content-find/index.html', 'dist/content-find-preload/index.cjs']) {
+for (const path of ['dist/renderer/content-find/index.html', 'dist/content-find-preload/index.cjs', 'dist/renderer/ask/index.html', 'dist/ask-preload/index.cjs']) {
   assert.deepEqual(extractFile(join(installed, 'resources/app.asar'), normalize(path)), await readFile(new URL('../' + path, import.meta.url)));
 }
 assert.doesNotMatch(extractFile(join(installed, 'resources/app.asar'), join('dist', 'renderer', 'theme.css')).toString(), /\.desktop-content-find-scope|\.desktop-content-find\s*\{/);

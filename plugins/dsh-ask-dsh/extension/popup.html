@@ -1,11 +1,15 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Ask DSH</title><link rel="stylesheet" href="style.css">
-<body class="popup"><header><img src="icon32.png" width="26" height="26"><strong>Ask DSH</strong><small id="status">正在连接…</small></header>
-<section class="box" id="pair" hidden><strong>连接本机 DSH</strong><p>在 DSH 中核对配对码。配对仅用于摘录和读图，不会授予浏览器控制权。</p><div class="line"><span id="code"></span><button class="main" id="connect">开始配对</button></div></section>
-<button id="quote" class="main full">引用选中文字</button>
-<button id="crop" class="full">框选截图</button>
-<label><input type="checkbox" id="enable"> 在此网站显示划词按钮</label>
-<output id="error"></output><hr>
-<p>提问仅加入 DSH 草稿。图片右键菜单可提取文字、翻译或提问。</p>
-<button class="full" id="test">测试连接</button>
-<button class="full" id="reset" hidden>清除读图授权</button>
+<body class="popup">
+<header><img src="icon32.png" width="25" height="25" alt=""><strong>Ask DSH</strong>
+<button id="settings" aria-label="设置" title="设置" aria-controls="preferences" aria-expanded="false" disabled>
+<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 3l1-1h4l1 3 2 1 3-.5 2 4-2 2v2l2 2-2 3.5-3-.5-2 1-1 3h-4l-1-3-2-1-3 .5-2-3.5 2-2v-2l-2-2 2-4 3 .5 2-1Z"/><circle cx="12" cy="12" r="3.4"/></svg></button>
+<small id="status" role="status">正在连接…</small></header>
+<section class="box" id="pair" hidden><strong>连接本机 DSH</strong><p>在 DSH 中核对配对码。配对不会授予浏览器控制权。</p><div class="line"><span id="code"></span><button class="main" id="connect">开始配对</button></div></section>
+<section id="preferences" hidden>
+<div class="heading">设置</div>
+<label for="chat">文字提问</label><select id="chat" disabled></select>
+<label for="vision">提取与翻译图片</label><select id="vision" disabled></select>
+<div class="setting-note"><span id="saved" aria-live="polite">仅用于 Ask DSH</span><button id="reset" hidden>清除读图授权</button></div>
+</section>
+<output id="error"></output>
 <script src="popup.js" type="module"></script></body></html>

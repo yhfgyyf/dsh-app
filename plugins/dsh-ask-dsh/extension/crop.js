@@ -4,7 +4,7 @@ new Promise(resolve=>{
   const root=layer.attachShadow({mode:'closed'}),rect=document.createElement('div'),hint=document.createElement('div')
   rect.style.cssText='display:none;position:fixed;outline:2px solid white;box-shadow:0 0 0 10000px #0006'
   hint.style.cssText='position:fixed;top:26px;left:50%;transform:translateX(-50%);font:14px system-ui;color:white;padding:8px 14px;border-radius:12px;background:#181818'
-  hint.textContent='拖动框选 · Esc 取消'
+  hint.textContent='请框选要处理的图片 · Esc 取消'
   root.append(rect,hint);document.documentElement.append(layer)
   let x,y,region
   const finish=box=>{

@@ -9,6 +9,7 @@ export async function profile(){
 }
 export async function native(op,body={},id=crypto.randomUUID()) {
   const {key}=await profile()
+  if(op==='text')body={...body,choice:(await chrome.storage.local.get('chat')).chat}
   try {
     const result=await chrome.runtime.sendNativeMessage('io.dsh.ask',{...body,id,secret:key,op})
     if(!result.ok)throw new Error(result.error)
@@ -19,7 +20,7 @@ export async function native(op,body={},id=crypto.randomUUID()) {
     throw e
   }
 }
-export const active=async()=> (await chrome.tabs.query({active:true,currentWindow:true}))[0]
+export const modelIndex=(models,pick)=>models.findIndex(m=>m.model===pick?.model && m.provider===pick?.provider)
 export function source(url){
   try { const u=new URL(url); if(/^https?:$/.test(u.protocol)) return u.hostname } catch {}
   return ''

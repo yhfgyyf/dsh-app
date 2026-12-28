@@ -24,7 +24,7 @@ await progressiveImageInstaller.applyProgressiveImages();
 const workspaceInstaller = await import(new URL('install-workspace-dependencies.mjs', import.meta.url).href);
 await workspaceInstaller.applyWorkspaceDependencies();
 
-for (const entry of ['main', 'preload', 'updater', 'whale-preload', 'content-find-preload']) {
+for (const entry of ['main', 'preload', 'updater', 'whale-preload', 'content-find-preload', 'ask-preload']) {
   await build({ configFile: false, root, build: { outDir: resolve(root, 'dist', entry), target: nodeTarget, lib: { entry: resolve(root, 'src', entry, 'index.ts'), formats: ['cjs'], fileName: () => 'index.cjs' }, rolldownOptions: { external: nativeExternals } } });
 }
 
@@ -85,6 +85,7 @@ await build({
   build: { outDir: resolve(root, 'dist/renderer/setup'), target: chromiumTarget, emptyOutDir: true },
 });
 await build({ configFile: false, root: resolve(root, 'src/renderer/content-find'), base: './', build: { outDir: resolve(root, 'dist/renderer/content-find'), target: 'chrome126', emptyOutDir: true } });
+await build({ configFile: false, root: resolve(root, 'src/renderer/ask'), base: './', build: { outDir: resolve(root, 'dist/renderer/ask'), target: 'chrome126', emptyOutDir: true } });
 
 await mkdir(resolve(root, 'dist/runtime'), { recursive: true });
 for (const name of ['index.ts', 'index-injections.ts', 'directory-picker.ts', 'browser-use.ts', 'task-notifications.ts', 'legacy-settings.ts', 'plugin-marketplace.ts', 'plugin-security-host.ts', 'plugin-security.ts', 'plugin-audit-package.ts', 'collab-transport.ts', 'cordis.yml', 'desktop.patch.yml', 'package.json']) await copyFile(resolve(root, 'src/runtime', name), resolve(root, 'dist/runtime', name));

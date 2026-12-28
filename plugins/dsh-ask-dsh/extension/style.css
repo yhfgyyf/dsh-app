@@ -28,3 +28,15 @@ output:empty,[hidden]{display:none!important}
 pre{font:inherit;overflow-wrap:anywhere;white-space:pre-wrap;margin:5px 0 15px}
 #code{letter-spacing:2px;font:600 20px ui-monospace,monospace}
 hr{border:0;border-top:1px solid var(--edge);margin:14px 0}
+.popup{padding:12px 15px}
+.popup header{margin:0;gap:8px}
+.popup header small{font-weight:500;margin:0 0 0 4px;display:flex;align-items:center;gap:6px}
+.popup header small:before{content:'';display:block;width:6px;height:6px;background:currentColor;border-radius:50%}
+.popup #settings{display:grid;place-items:center;margin-left:auto;padding:5px;border-radius:7px;background:none;color:var(--quiet)}
+.popup #settings:hover,.popup #settings[aria-expanded=true]{color:var(--ink);background:var(--soft);border-color:transparent}
+.popup #preferences,.popup #pair{margin:12px 0 0;padding:12px 0 1px;border:0;border-top:1px solid var(--edge);border-radius:0}
+.heading{font-size:14px;font-weight:600}
+.popup label{color:var(--quiet);font-size:12px;margin:13px 0 5px}
+.popup select{font-size:13px;padding:7px 9px;outline-offset:2px;text-overflow:ellipsis}
+.setting-note{font-size:12px;display:flex;align-items:center;justify-content:space-between;margin-top:13px;color:var(--quiet)}
+#reset{font-size:12px;padding:2px 5px;background:none}

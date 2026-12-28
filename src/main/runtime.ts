@@ -96,7 +96,7 @@ export class DesktopRuntime {
     const child = spawn(join(this.options.runtimeRoot, 'bin', process.platform === 'win32' ? 'node.exe' : 'node'), nodeArguments, {
       cwd: this.options.cwd,
       windowsHide: true,
-      env: { ...process.env, DSH_HOME: this.options.configHome ?? this.options.home, DSH_DESKTOP_CONFIG_HOME: this.options.configHome ?? this.options.home, DSH_ASK_DESKTOP: '1', DSH_DESKTOP_STATE_HOME: this.options.home, DSH_DESKTOP_RUNTIME_ROOT: this.options.runtimeRoot, DSH_DESKTOP_PORT: String(port), DSH_TELEMETRY_DISABLED: '1' },
+      env: { ...process.env, DSH_HOME: this.options.configHome ?? this.options.home, DSH_DESKTOP_CONFIG_HOME: this.options.configHome ?? this.options.home, DSH_ASK_DESKTOP: '1', DSH_ASK_WINDOW: '1', DSH_DESKTOP_STATE_HOME: this.options.home, DSH_DESKTOP_RUNTIME_ROOT: this.options.runtimeRoot, DSH_DESKTOP_PORT: String(port), DSH_TELEMETRY_DISABLED: '1' },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     this.child = child;

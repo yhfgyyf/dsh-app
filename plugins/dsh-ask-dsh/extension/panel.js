@@ -1,4 +1,4 @@
-import {native} from './api.js'
+import {native,modelIndex} from './api.js'
 const $=id=>document.getElementById(id), key=location.hash.slice(1)
 const payload=(await chrome.storage.session.get(key))[key]
 await chrome.storage.session.remove(key)
@@ -11,7 +11,7 @@ else {
   if(payload.text) {
     const pre=document.createElement('pre'),retry=document.createElement('button')
     pre.textContent=payload.text
-    retry.textContent='加入当前主会话草稿';retry.className='main full'
+    retry.textContent='在 DSH 新窗口提问';retry.className='main full'
     retry.onclick=async()=>{
       retry.disabled=true
       try {await native('text',{text:payload.text,site});window.close()}
@@ -44,8 +44,8 @@ else {
       const copy=document.createElement('button'),quote=document.createElement('button')
       copy.textContent='复制'
       copy.onclick=guard(async()=>{await navigator.clipboard.writeText(text);copy.textContent='已复制'})
-      quote.textContent='加入草稿'
-      quote.onclick=guard(async()=>{await native('text',{text,site});quote.textContent='已加入'})
+      quote.textContent='在新窗口提问'
+      quote.onclick=guard(async()=>{await native('text',{text,site});quote.textContent='已打开'})
       actions.append(copy,quote);box.append(title,pre,actions);$('results').append(box)
     }
     let operation,models,performing=false
@@ -55,7 +55,7 @@ else {
       if(performing)return
       performing=true
       $('approval').hidden=true;$('actions').hidden=true
-      $('progress').textContent=operation==='ocr'?'正在提取文字…':'正在翻译图片文字…'
+      $('progress').textContent=operation==='ocr'?'正在提取文字…':'正在翻译图片…'
       $('results').replaceChildren()
       try {
         const {provider,model}=selected()
@@ -69,14 +69,18 @@ else {
     async function choose(action,initial=false){
       operation=action
       $('progress').textContent='读取 DSH 可用模型…'
-      try {models=(await native('models')).models} finally {$('progress').textContent=''}
+      try {models=(await native('models')).models.filter(m=>m.vision!==false)} finally {$('progress').textContent=''}
       if(!models?.length)throw Error('未找到支持图片的模型。请在 DSH 配置识图模型，或仅加入草稿。')
       $('model').replaceChildren(...models.map((m,i)=>new Option(m.provider+' / '+m.model,String(i))))
+      const {vision,approved}=await chrome.storage.local.get(['vision','approved'])
+      const preferred=modelIndex(models,vision)
+      if(preferred>=0)$('model').value=String(preferred)
+      if(vision && preferred<0)fail(Error('已选识图模型不可用，请重新选择。'))
       $('target').hidden=action==='ocr'
-      $('what').textContent=action==='ocr'?'提取文字':'翻译图片文字'
+      $('what').textContent=action==='ocr'?'提取文字':'翻译图片'
       $('remember').checked=false;$('allow').textContent='仅允许本次'
       $('approval').hidden=false
-      if(initial && (await chrome.storage.local.get('approved')).approved===scope())await processImage()
+      if(initial && !payload.cropped && (!vision || preferred>=0) && approved===scope())await processImage()
     }
     $('remember').onchange=()=>{$('allow').textContent=$('remember').checked?'允许并记住':'仅允许本次'}
     $('ocr').onclick=guard(()=>choose('ocr'))

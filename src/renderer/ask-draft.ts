@@ -1,7 +1,6 @@
-export type AskMaterial = { id: string; op: 'text' | 'reserve' | 'image'; text?: string; site?: string; data?: string; mime?: string };
+export type AskMaterial = { id: string; op: 'reserve' | 'image'; data?: string; mime?: string };
 type Input = {
   state: { getSnapshot(): { draftRev: number; phase: string } };
-  insertQuote(text: string, summary?: {label: string; title: string; body: string}): boolean;
   addAttachments(ids: string[]): boolean;
   focus(): void;
 };
@@ -20,7 +19,7 @@ export function receiver(ctx: AskContext) {
   const pending = new Map<string, Target>();
   const done = new Map<string, number>();
   return (request: AskMaterial) => {
-    const { id, op, text, site, mime, data } = request;
+    const { id, op, mime, data } = request;
     const now = Date.now();
     for (const [key, value] of pending) if (value.until <= now) pending.delete(key);
     for (const [key, until] of done) if (until <= now) done.delete(key);
@@ -36,9 +35,7 @@ export function receiver(ctx: AskContext) {
       if (!pending.has(id)) pending.set(id, {owner, input, revision: draftRev, until: now + 60000});
       return { ok: true };
     }
-    if (op === 'text' && text?.trim()) {
-      if (!input.insertQuote(text, site ? { label: site, title: site, body: text } : undefined)) return busy;
-    } else if (op === 'image' && mime && data) {
+    if (op === 'image' && mime && data) {
       const target = pending.get(id);
       pending.delete(id);
       if (!target || target.owner !== owner || input !== target.input || draftRev !== target.revision)

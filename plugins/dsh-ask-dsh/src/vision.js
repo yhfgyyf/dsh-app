@@ -3,8 +3,8 @@ export async function catalog(ctx) {
   const groups = await Promise.all(ctx.llm.listProviders().map(async ({id:provider}) => {
     try {
       const models = await ctx.llm.listModels(provider)
-      return models.filter(m => m.inputModalities?.includes('image')).map(({id:model}) =>
-        ({provider,model,selected:provider===selected?.provider && model===selected?.model}))
+      return models.map(({id:model,inputModalities}) =>
+        ({provider,model,vision:inputModalities?.includes('image')===true,selected:provider===selected?.provider && model===selected?.model}))
     } catch { return [] }
   }))
   return groups.flat().sort((a,b) => Number(b.selected)-Number(a.selected)).slice(0,300)
@@ -12,7 +12,7 @@ export async function catalog(ctx) {
 
 export async function readImage(ctx, req, shutdown) {
   const {provider,model,op,language} = req
-  if (!(await catalog(ctx)).some(m => m.provider===provider && m.model===model))
+  if (!(await catalog(ctx)).some(m => m.vision && m.provider===provider && m.model===model))
     return {ok:false,error:'请选择 DSH 中已启用的识图模型。'}
   const signal = AbortSignal.any([shutdown, AbortSignal.timeout(80000)])
   signal.throwIfAborted()
