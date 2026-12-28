@@ -21,8 +21,11 @@ function deduplicateDesktopVoice(layers) {
 export function patchKylinVoice(runtime) {
   const path = join(runtime, 'node_modules/@deepseek-ai/dsh-app-boot/lib/index.js');
   const source = readFileSync(path, 'utf8');
+  // The verified Desktop 0.1.68 ABI1 base already contains this exact adaptation.
+  const hash = createHash('sha256').update(source).digest('hex');
+  if (hash === '5d35122f33ba3c4bfdbf63db226ba23a24ad31e1fea969cc0d532f8be0221b66') return;
   const anchor = 'const patchPath = join(dir, PROFILE_PATCH_FILENAME);\n\tconst patches = options.userLayer !== false';
-  if (createHash('sha256').update(source).digest('hex') !== 'b51a20de2fb58ee542f28be891529d922a8704160f1764ab6d59ab2e568e53e0' ||
+  if (hash !== 'b51a20de2fb58ee542f28be891529d922a8704160f1764ab6d59ab2e568e53e0' ||
       source.split(anchor).length !== 2) throw new Error('Review the Kylin voice input adapter against dsh-app-boot');
   writeFileSync(path, source.replace(anchor, 'deduplicateDesktopVoice(layers);\n\t' + anchor) + '\n' + deduplicateDesktopVoice + '\n');
 }
