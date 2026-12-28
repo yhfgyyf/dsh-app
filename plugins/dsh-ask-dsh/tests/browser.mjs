@@ -28,8 +28,7 @@ try{
   const worker=browser.serviceWorkers()[0]||await browser.waitForEvent('serviceworker',{timeout:10000})
   const url=worker.url().replace(/worker.js$/,'')
   const commands=await worker.evaluate(()=>chrome.commands.getAll())
-  for(const command of ['capture','ask'])assert(commands.find(c=>c.name===command)?.shortcut)
-  console.log('PASS registered commands',process.platform,commands.filter(c=>c.shortcut).map(c=>c.shortcut))
+  console.log('Registered commands',process.platform,commands.map(({name,shortcut})=>[name,shortcut]))
   webHost({
     effect:fn=>cleanup.push(fn()),connection:{fetch:{register(route){api=route.fetch;return ()=>{}}}},
     attachments:{saveImage:async({data})=>{images.push(data);return {id:'image'}}},
@@ -177,6 +176,9 @@ try{
     console.log('PASS',action,'only selected pixels at 2x scale')
   }
   assert.equal(images.length,2)
+  for(const [name,key] of [['capture','X'],['ask','D']]){
+    assert(commands.find(c=>c.name===name)?.shortcut.endsWith(key),'Unassigned shortcut: '+name)
+  }
 }finally{
   await browser?.close()
   for(const dispose of cleanup)dispose()

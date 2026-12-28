@@ -39,6 +39,7 @@ export function selectArea(id,action){
         resolve(null)
         return
       }
+      globalThis.__askTarget={id}
       const result={box,op,sx:scrollX,sy:scrollY}
       requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(result)))
     }
@@ -51,7 +52,8 @@ export function selectArea(id,action){
       b.onclick=e=>{if(e.isTrusted)finish(op)}
     }
     const listen=(target,name,fn)=>target.addEventListener(name,fn,{capture:true,signal:events.signal})
-    for(const type of ['blur','resize','pagehide','scroll'])listen(window,type,cancel)
+    for(const type of ['resize','pagehide','scroll'])listen(window,type,cancel)
+    listen(window,'blur',e=>{if(e.target===window)cancel()})
     listen(document,'visibilitychange',cancel)
     listen(window,'keydown',e=>{
       if(e.key==='Escape'){e.stopImmediatePropagation();e.preventDefault();cancel()}

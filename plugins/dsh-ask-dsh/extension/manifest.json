@@ -26,7 +26,7 @@
       "description": "局部截图"
     },
     "ask": {
-      "suggested_key": {"default":"Alt+Shift+A","mac":"Option+Shift+A"},
+      "suggested_key": {"default":"Alt+Shift+D","mac":"Option+Shift+D"},
       "description": "询问选中文字或指针下的内容"
     }
   },
