@@ -67,7 +67,7 @@ async function inspectExtensionProfile(userDataDir: string, extensionId: string,
 export async function createBrowserUseController(ctx: any, load: (id: string) => Promise<any>, playwrightCli?: string, extension?: ExtensionUtils, io: ProfileIO = profileFs) {
   if (!ctx.get('browserUse')) {
     const registry = await load('@deepseek-ai/dsh-browser-use');
-    await ctx.plugin(registry.default ?? registry);
+    await ctx.use(registry.default ?? registry);
   }
   let provider: any;
   let pending: Promise<unknown> = Promise.resolve();
@@ -84,7 +84,7 @@ export async function createBrowserUseController(ctx: any, load: (id: string) =>
           if (config.userDataDir !== undefined || config.extensionToken !== undefined) throw new Error('本机 CDP 接管不能同时配置扩展模式。');
           const endpoint = localCdpEndpoint(config.cdpEndpoint);
           await checkCdpBrowser(endpoint);
-          provider = await ctx.plugin(await load('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'), { mode: 'attach', endpoint });
+          provider = await ctx.use(await load('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'), { mode: 'attach', endpoint });
           return;
         }
         if (!config.executablePath) throw new Error('浏览器路径不可用。');
@@ -97,7 +97,7 @@ export async function createBrowserUseController(ctx: any, load: (id: string) =>
           // The official extension keeps each MCP client's tabs separate while
           // using the existing profile's login state. Only an explicitly saved
           // credential may bypass confirmation; inherited tokens stay blocked.
-          provider = await ctx.plugin({
+          provider = await ctx.use({
             name: 'desktop-browser-use-playwright-extension',
             inject: ['browserUse', 'agents', 'tools', 'systemPrompt'],
             apply(scope: any) {
@@ -129,7 +129,7 @@ export async function createBrowserUseController(ctx: any, load: (id: string) =>
           return;
         }
         // Retain the official isolated launch path for internal browser fixtures.
-        provider = await ctx.plugin(await load('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'), {
+        provider = await ctx.use(await load('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'), {
           mode: 'launch', headless: false, executablePath: config.executablePath,
         });
       });

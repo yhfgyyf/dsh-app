@@ -12,7 +12,7 @@ test('Kylin builds include one opt-in upstream Computer Use entry and its X11 pr
   assert.equal((patch.match(/id: ui-cua\b/g) ?? []).length, 1);
   assert.match(patch, /@deepseek-ai\/dsh-cua\/runtime-group/);
   assert.match(patch, /cua-x11.mjs['"]?\s+inject: \[cuaEnabled\]/);
-  assert.doesNotMatch(patch, /cua-macos|cua-windows|app-cast|frame-forwarding|cua-animations|enabled: true/);
+  assert.doesNotMatch(patch, /cua-macos|cua-windows|app-cast|frame-forwarding|cua-animations|enabled: true|agentPreset:/);
 });
 
 test('Kylin helper denies capture and actions without a local X11 desktop', { skip: process.platform === 'win32' }, () => {

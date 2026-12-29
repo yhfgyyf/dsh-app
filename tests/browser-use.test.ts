@@ -60,7 +60,7 @@ test('CDP uses the official attach provider after a bounded local readiness chec
     assert.ok(options.signal);
     return Response.json({ Browser: 'Chrome/138.0.7204.310', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/browser/fixture' });
   });
-  const ctx = { get: () => ({}), async plugin(module: string, config: any) { calls.push({ module, config }); return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use(module: string, config: any) { calls.push({ module, config }); return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async id => id);
   await control.configure({ enabled: true, cdpEndpoint: 'http://127.0.0.1:9222' });
   assert.deepEqual(calls, [{ module: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp', config: { mode: 'attach', endpoint: 'http://127.0.0.1:9222' } }]);
@@ -70,7 +70,7 @@ test('CDP uses the official attach provider after a bounded local readiness chec
 test('CDP rejects non-loopback endpoints and reports a stopped browser without extension advice', async t => {
   let fetched = 0, mounted = 0;
   t.mock.method(globalThis, 'fetch', async () => { fetched++; throw new Error('ECONNREFUSED'); });
-  const ctx = { get: () => ({}), async plugin() { mounted++; return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use() { mounted++; return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async id => id);
   for (const endpoint of ['http://192.168.2.160:9222', 'https://example.com', 'http://user:secret@127.0.0.1:9222', 'http://127.0.0.1:9222/redirect?next=example.com']) {
     await assert.rejects(control.configure({ enabled: true, cdpEndpoint: endpoint }), /本机.*CDP/);
@@ -102,7 +102,7 @@ test('existing browser login uses extension-owned tab groups without isolated pr
   process.env.PLAYWRIGHT_MCP_EXTENSION_TOKEN = 'untrusted-inherited-test-value';
   const calls: any[] = [];
   const scope = { on() {} };
-  const ctx = { get: () => ({}), async plugin(plugin: any) { plugin.apply(scope); return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use(plugin: any) { plugin.apply(scope); return { dispose: async () => {} }; } };
   try {
     const control = await createBrowserUseController(ctx, async id => {
       assert.equal(id, '@deepseek-ai/dsh-experimental-browser-use-runtime/mcp');
@@ -123,7 +123,7 @@ test('the provider is opt-in, uses the selected browser, and disposal completes 
   const events: string[] = [];
   const ctx = {
     get: () => ({}),
-    async plugin(module: string, config: any) {
+    async use(module: string, config: any) {
       assert.match(module, /playwright-mcp$/);
       assert.deepEqual(config, { mode: 'launch', headless: false, executablePath: '/browser' });
       events.push('enable');
@@ -139,7 +139,7 @@ test('the provider is opt-in, uses the selected browser, and disposal completes 
 
 test('only a saved extension token reaches MCP, through env rather than arguments', async () => {
   const calls: any[] = [];
-  const ctx = { get: () => ({}), async plugin(plugin: any) { plugin.apply({ on() {} }); return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use(plugin: any) { plugin.apply({ on() {} }); return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async () => ({ mountSessionMcp(_ctx: any, options: any) { calls.push(options); } }), '/cli.js', extensionFixture);
   const token = 'fixture-explicit-extension-token';
   await control.configure({ enabled: true, executablePath: '/browser', userDataDir: '/profile', extensionToken: token });
@@ -151,7 +151,7 @@ test('only a saved extension token reaches MCP, through env rather than argument
 for (const code of ['EPERM', 'EACCES']) test(`a ${code} profile denial uses the live extension without profile access or an installation claim`, async () => {
   let guard: any, options: any, forwarded = 0;
   const scope = { on(_event: string, handler: any) { guard = handler; } };
-  const ctx = { get: () => ({}), async plugin(plugin: any) { plugin.apply(scope); return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use(plugin: any) { plugin.apply(scope); return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async () => ({ mountSessionMcp(_scope: any, value: any) { options = value; } }), '/cli.js', extensionFixture, {
     ...profileFs,
     async readdir() { throw Object.assign(new Error('Profile access denied'), { code, path: '/protected-profile' }); },
@@ -172,7 +172,7 @@ for (const code of ['EPERM', 'EACCES']) test(`a ${code} profile denial uses the 
 
 test('profile metadata permission denial is not reported as a missing extension', async () => {
   let guard: any, options: any;
-  const ctx = { get: () => ({}), async plugin(plugin: any) { plugin.apply({ on(_event: string, handler: any) { guard = handler; } }); return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use(plugin: any) { plugin.apply({ on(_event: string, handler: any) { guard = handler; } }); return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async () => ({ mountSessionMcp(_scope: any, value: any) { options = value; } }), '/cli.js', extensionFixture, {
     async readdir() { return ['Default']; },
     async access() { throw Object.assign(new Error('Absent extension directory'), { code: 'ENOENT' }); },
@@ -186,7 +186,7 @@ test('profile metadata permission denial is not reported as a missing extension'
 
 test('unexpected profile I/O failures remain visible instead of becoming installation advice', async () => {
   let mounted = false;
-  const ctx = { get: () => ({}), async plugin() { mounted = true; return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use() { mounted = true; return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async () => ({ mountSessionMcp() {} }), '/cli.js', extensionFixture, {
     ...profileFs,
     async readdir() { throw Object.assign(new Error('Profile disk I/O failure'), { code: 'EIO' }); },
@@ -201,7 +201,7 @@ test('a missing extension never starts a handshake and installation is rechecked
   const userDataDir = await mkdtemp(join(tmpdir(), 'dsh-extension-profile-'));
   let guard: any, forwarded = 0;
   const scope = { on(event: string, handler: any) { assert.equal(event, 'tools/execute'); guard = handler; } };
-  const ctx = { get: () => ({}), async plugin(plugin: any) { plugin.apply(scope); return { dispose: async () => {} }; } };
+  const ctx = { get: () => ({}), async use(plugin: any) { plugin.apply(scope); return { dispose: async () => {} }; } };
   const control = await createBrowserUseController(ctx, async () => ({ mountSessionMcp() {} }), '/cli.js', extension);
   const next = async () => { forwarded++; return 'forwarded'; };
   try {

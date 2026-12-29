@@ -146,26 +146,54 @@ exports.run = async ({ host, js, until, parentId, workspace, requests, report, d
   const textFile = join(workspace, 'content-search.txt');
   const longSelection = 'literal a+b[0] 中文🙂\n<script>window.__previewExecuted=true</script>\n' + 'unrelated line\n'.repeat(200) + 'literal a+b[0] 中文🙂\n';
   writeFileSync(textFile, longSelection);
-  const address = `dsh-resource://file/session/${parentId}/content-search.txt`;
+  const { sessionFileAddress } = require(join(process.env.DSH_SIDE_CHAT_APP_ROOT, '.runtime/node_modules/@deepseek-ai/dsh-util-workspace-path/lib/index.js'));
+  const address = sessionFileAddress(parentId, textFile);
   await js(`window.__dshSideChatTest.get('sidebarRight').openResource(${JSON.stringify(address)})`);
-  await until(() => js(`!!document.querySelector('[data-document-preview="text"] pre')`), 'Text preview missing');
-  await find('[data-document-preview="text"]', 'a+b[0]');
-  await until(async () => await count() === '1/2', 'File search interpreted a literal as a regular expression');
+  const viewer = '[data-document-preview="text"] [data-code-viewer]';
+  const fileKey = [process.platform === 'darwin' ? 'meta' : 'control'];
+  const editor = `${viewer} .cm-content`;
+  const field = `${viewer} [data-search-field] input[name="search"]`;
+  const focusEditor = async () => {
+    host.focus();
+    await until(() => js(`!!document.querySelector(${JSON.stringify(editor)})`), 'Text preview missing');
+    await js(`document.querySelector(${JSON.stringify(editor)}).focus()`);
+  };
+  const fileFind = async query => {
+    await focusEditor();
+    await key('s', fileKey, host);
+    await until(() => js(`document.activeElement.matches(${JSON.stringify(field)})`), 'File search did not open in the viewer');
+    assert.equal(popup(), undefined);
+    await js(`document.activeElement.select()`);
+    await host.insertText(query);
+    await until(() => js(`document.querySelector('${viewer} [data-search-count]')?.textContent.match(/[0-9]+/g)?.at(-1)==='2'`), 'File search expected two literal matches');
+    await key('Enter');
+    await until(() => js(`document.querySelector('${viewer} .cm-searchMatch-selected')?.textContent===${JSON.stringify(query)}`), 'File search did not select the matching text');
+  };
+  const closeFileFind = async () => {
+    await key('Escape');
+    await until(() => js(`!document.querySelector(${JSON.stringify(field)})`), 'File search remained open');
+  };
+  const selectFile = async () => {
+    await focusEditor();
+    await key('a', fileKey, host);
+    await until(() => js(`!!document.querySelector('[aria-label="选中内容操作"]')`), 'File quote actions did not appear');
+  };
+  await fileFind('a+b[0]');
+  const fileScrolled = () => js(`document.querySelector('${viewer} .cm-scroller').scrollTop > 100`);
+  assert.equal(await fileScrolled(), false);
   await key('Enter');
-  await until(async () => await count() === '2/2', 'Next match did not navigate to offscreen file text');
-  const scrolled = await js(`document.querySelector('[data-textpreview-body]')?.scrollTop ?? document.querySelector('[data-document-preview="text"]').parentElement.scrollTop`);
-  assert.ok(scrolled > 0, 'The second match was not scrolled into view');
+  await until(fileScrolled, 'Next match did not navigate to offscreen file text');
+  const currentMatch = () => js(`document.querySelector('${viewer} [data-search-count]').textContent.match(/[0-9]+/g)?.join('/')`);
+  await until(async () => await currentMatch() === '2/2', 'Second match was not selected');
   await key('Enter', ['shift']);
-  await until(async () => await count() === '1/2', 'Previous match did not wrap correctly');
-  await closeFind();
-  await find('[data-document-preview="text"]', '中文🙂');
-  await until(async () => await count() === '1/2', 'Unicode file search failed');
-  await closeFind();
+  await until(async () => await currentMatch() === '1/2' && !await fileScrolled(), 'Previous match did not return to the first line');
+  await closeFileFind();
+  await fileFind('中文🙂');
+  await closeFileFind();
   report.checks.push('Opened-file search treats regex characters literally, finds Unicode and offscreen text, and supports Enter / Shift+Enter navigation');
   await setDraft(parentId, 'MAIN_DRAFT_KEEP ');
-  await select('[data-document-preview="text"]', longSelection);
-  const selectedOriginal = await js('getSelection().toString()');
-  assert.ok(longSelection.startsWith(selectedOriginal) && longSelection.length - selectedOriginal.length <= 1, 'The long fixture selection did not cover the original file text');
+  await selectFile();
+  const selectedOriginal = longSelection;
   await action('引用文本到主会话');
   await expectQuote(main, selectedOriginal);
   const longDraft = await js(`document.querySelector(${JSON.stringify(input(main))}).textContent`);
@@ -182,7 +210,7 @@ exports.run = async ({ host, js, until, parentId, workspace, requests, report, d
   report.checks.push('Long Unicode/file selections use the native compact quote and full-text hover preview, preserving exact literal text without submitting or changing the draft');
 
   await setDraft(childId, '');
-  await select('[data-document-preview="text"]', longSelection);
+  await selectFile();
   await action('在侧边聊天中提问');
   await expectQuote(side, selectedOriginal);
   assert.equal(await js(`document.querySelector('[data-side-chat-session]').dataset.sideChatSession`), childId);
@@ -201,7 +229,7 @@ exports.run = async ({ host, js, until, parentId, workspace, requests, report, d
 
   const fixtures = join(process.env.DSH_SIDE_CHAT_APP_ROOT, 'tests/fixtures/document-preview');
   copyFileSync(join(fixtures, 'sample.docx'), join(workspace, '搜索文档.docx'));
-  await js(`window.__dshSideChatTest.get('sidebarRight').openResource(${JSON.stringify(`dsh-resource://file/session/${parentId}/${encodeURIComponent('搜索文档.docx')}`)})`);
+  await js(`window.__dshSideChatTest.get('sidebarRight').openResource(${JSON.stringify(sessionFileAddress(parentId, join(workspace, '搜索文档.docx')))})`);
   await until(() => js(`document.querySelector('[data-pdf-preview]')?.innerText.includes('DOCX_PREVIEW_OK')`), 'Default converted Word PDF did not load');
   await find('[data-pdf-preview]', 'DOCX_PREVIEW_OK');
   await until(async () => await count() === '1/1', 'Default converted Word PDF text was not searchable');

@@ -27,6 +27,7 @@ def copy(a, b):
 
 # Preserve the reviewed Electron shell and old-world native providers from this base.
 base_version = {
+    '71b886d3c43f54e42e982ab6090e4cf237fb19483cb782e7e1558d71c6d028d1': '0.1.70-1',
     '86456a77a82a0d0c2a13db391eb3842963ebec9a0af6548e7d7ab87f5806cd78': '0.1.68-1',
     '949478ee7e72e49690b9125e9545bdaf3df1c43d704891713074ea7cf8b635bd': '0.1.66-1',
     '1670b3e04fac7e4404d778c642d36e98b28d594f8356bcff60913d718d6dcaaf': '0.1.65-1',
@@ -55,7 +56,7 @@ assert read(runtime / 'kylin-build.json')['debianVersion'] == base_version
 pins = read(source / 'runtime/dependencies.json')
 core = pins['dsh']
 node_replaced = bool(args.node_distribution)
-if not node_replaced and base_version in ('0.1.58-1', '0.1.59-1', '0.1.64-1', '0.1.65-1', '0.1.66-1', '0.1.68-1'):
+if not node_replaced and base_version in ('0.1.58-1', '0.1.59-1', '0.1.64-1', '0.1.65-1', '0.1.66-1', '0.1.68-1', '0.1.70-1'):
     previous = read(runtime / 'kylin-build.json')
     if previous['node'] != pins['node'] or previous.get('nodeSha256') != sha(runtime / 'node/bin/node'):
         raise ValueError('This core requires the tested Node 24.22.3 old-world SDK')
@@ -96,7 +97,7 @@ if args.runtime_source:
     copy(old_packages[speech], speech_port)
     for name, expected in speech_originals.items():
         assert sha(new_packages[speech] / 'lib' / name) == expected, 'Rebase the offline LoongArch speech port'
-    if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1'):
+    if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1', '0.4.1-alpha.1'):
         wasm = '@deepseek-ai/libreoffice-kit-wasm'
         wasm_archive = Path(args.office_wasm or '').resolve()
         assert wasm_archive.is_file() and sha(wasm_archive) == 'ca6f0dc6189c2f8a9bf6cc489a04a4ee547b7b747fa0739d2d651e843137301a', 'Expected the verified libreoffice-kit-wasm 0.2.4 archive'
@@ -191,10 +192,10 @@ for directory in ['app', 'node_modules/dsh-desktop-surface']:
 for name in ['legacy-settings.js', 'browser-use.js', 'task-notifications.js']:
     compiled = runtime / 'node_modules/dsh-desktop-surface' / name
     shutil.copy2(source / '.runtime/node_modules/dsh-desktop-surface' / name, compiled); compiled.chmod(0o644)
-if base_version not in ('0.1.65-1', '0.1.66-1', '0.1.68-1') or args.runtime_source:
+if base_version not in ('0.1.65-1', '0.1.66-1', '0.1.68-1', '0.1.70-1') or args.runtime_source:
     subprocess.run([sys.executable, str(source / 'scripts/kylin/cua-platform.py'), str(runtime)], check=True)
-if core in ('0.3.0-rc.2', '0.4.0-alpha.1'):
-    if base_version not in ('0.1.66-1', '0.1.68-1') or args.runtime_source:
+if core in ('0.3.0-rc.2', '0.4.0-alpha.1', '0.4.1-alpha.1'):
+    if base_version not in ('0.1.66-1', '0.1.68-1', '0.1.70-1') or args.runtime_source:
         subprocess.run(['node', str(source / 'scripts/kylin/ptc-compat.mjs'), str(runtime)], check=True)
     subprocess.run(['node', str(source / 'scripts/kylin/voice-input.mjs'), str(runtime)], check=True)
 for relative, mode in [('usr/bin/dsh-browser-cdp', 0o755), ('usr/share/applications/dsh-browser-cdp.desktop', 0o644)]:
@@ -234,30 +235,33 @@ notes.write_text('DSH Desktop ' + version + ' / core ' + core + ' / Kylin V10 ol
 assert read(runtime / 'node_modules/@deepseek-ai/dsh/package.json')['version'] == core
 assert read(runtime / 'local-plugins/package.json') == {'private': True}
 assert [p.name for p in (runtime / 'local-plugins').iterdir()] == ['package.json']
+assert not any((runtime / 'plugins').iterdir()), 'Unexpected bundled user plugin'
 for name in ['dsh-p2p-collab', 'dsh-side-chat', 'dsh-univer-office', 'dsh-whale-widget', 'rea-mcp']:
     assert not (runtime / 'node_modules' / name).exists() and not (runtime / 'plugins' / name).exists(), name
 for name in read(runtime / 'package.json')['dependencies']:
     assert read(runtime / 'node_modules' / name / 'package.json')['name'] == name, name
 
 # The LoongArch SDK, its old-world native addons and the portable Office engine remain available offline.
-if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1'):
+if core in ('0.3.0-alpha.1', '0.3.0-rc.2', '0.4.0-alpha.1', '0.4.1-alpha.1'):
     # Liftoff on the old-world Node build fails inside LibreOfficeKit initialization.
     # TurboFan converts the same document, but cold compilation needs a longer timeout.
     launcher = runtime / 'bin/node'
     command = 'exec "$dsh_runtime_root/node/bin/node" --experimental-strip-types --expose-internals "$@"'
     original = launcher.read_text()
     patched_command = command.replace('--experimental-strip-types', '--no-liftoff --experimental-strip-types')
-    if base_version in ('0.1.64-1', '0.1.65-1', '0.1.66-1', '0.1.68-1'):
+    if base_version in ('0.1.64-1', '0.1.65-1', '0.1.66-1', '0.1.68-1', '0.1.70-1'):
         assert original.count(patched_command) == 1
     else:
         assert original.count(command) == 1, 'Review the Kylin Node launcher before changing its WASM flags'
         launcher.write_text(original.replace(command, patched_command))
     subprocess.run(['/bin/sh', '-n', str(launcher)], check=True)
     office_service = runtime / 'node_modules/@deepseek-ai/dsh-office-kit/lib/index.js'
-    if base_version in ('0.1.64-1', '0.1.65-1', '0.1.66-1', '0.1.68-1') and not args.runtime_source:
+    if base_version in ('0.1.64-1', '0.1.65-1', '0.1.66-1', '0.1.68-1', '0.1.70-1') and not args.runtime_source:
         assert sha(office_service) == '4d2ad234b228cade4f073243f25cc457981ae9a06f54bb06c38c876db6377b15'
     else:
-        assert sha(office_service) == '5b1b64f5f362134046eed99e051b69aab0c92a0e97407c679487a8edb5aec195', 'Review the upstream Office timeout'
+        expected = ('f97ae14924d04dee382ae7c30d2767f352b3b70b328e37e2a67184f24529aa3c' if core == '0.4.1-alpha.1'
+                    else '5b1b64f5f362134046eed99e051b69aab0c92a0e97407c679487a8edb5aec195')
+        assert sha(office_service) == expected, 'Review the upstream Office timeout'
         default_timeout = 'timeoutMs: z.natural().min(1).max(2147483647).default(6e4)'
         service = office_service.read_text()
         assert service.count(default_timeout) == 1

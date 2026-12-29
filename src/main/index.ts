@@ -5,7 +5,7 @@ import { DESKTOP_IPC } from '../../vendor/harness-desktop/apps/desktop/src/ipc.t
 import { app, BrowserWindow, dialog, ipcMain, Menu, Tray, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron';
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
-import { isAbsolute, join, extname, resolve } from 'node:path';
+import { dirname, isAbsolute, join, extname, resolve } from 'node:path';
 import { defaultPreferences, isEndpointDocument, parseConnectionInput } from '../shared/config.ts';
 import type { DesktopPreferences } from '../shared/config.ts';
 import { externalWebUrl } from '../shared/desktop-api.ts';
@@ -99,7 +99,7 @@ else {
     if (kind === 'pair' && /^[A-F0-9]{6}$/.test(data)) {
       restoreWindow();
       const answer = await dialog.showMessageBox({type:'question', buttons:['取消','允许配对'], cancelId:0, defaultId:0,
-        message:'允许 Ask DSH 连接此电脑？',detail:'请核对浏览器显示的配对码 ' + data + '。配对后可以打开独立提问窗口、添加图片草稿及请求图片识别，不会开启浏览器操作。'});
+        message:'允许 Ask DSH 连接此电脑？',detail:'请核对浏览器显示的配对码 ' + data + '。配对后可在独立窗口询问文字或图片，也可提取文字和翻译图片。浏览器操作需另行授权。'});
       askReply(ticket, {ok:answer.response===1});
     } else if (kind === 'draft' && ['image','reserve'].includes(data?.op)) {
       const until = Date.now()+10000;
@@ -456,6 +456,7 @@ else {
     runtime = new DesktopRuntime({
       askEvent: event => { void askEvent(event).catch(()=>askReply(event.ticket,{ok:false})); },
       runtimeRoot, textures: textures?.channel,
+      installationDirectory: process.platform === 'win32' && app.isPackaged ? dirname(process.execPath) : undefined,
       entry: join(runtimeRoot, 'app/index.ts'),
       home: join(app.getPath('userData'), 'core'),
       configHome: resolve(process.env.DSH_DESKTOP_CONFIG_HOME ?? process.env.DSH_HOME ?? join(app.getPath('home'), '.dsh')),

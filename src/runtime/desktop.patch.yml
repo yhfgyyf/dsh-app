@@ -11,6 +11,9 @@
   config:
     path: ':memory:'
     openAt: never
+- id: session-search-sqlite
+  config:
+    warmup: true
 - id: tool-registry-native
   disabled: !!js process.env.DSH_TOOLS_MODE === 'ptc'
 - id: tool-registry-ptc
@@ -21,6 +24,8 @@
       disabled: true
     - id: ui-account-notifications
       name: '@deepseek-ai/dsh-client-ui-account-notifications'
+    - id: deepseek-account-notifications
+      name: '@deepseek-ai/dsh-deepseek-account-notifications'
     - id: mcp-manager
       name: '@deepseek-ai/dsh-mcp-manager'
       inject: [credentials]
@@ -110,6 +115,8 @@
       name: '@deepseek-ai/dsh-api-settings-controller'
     - id: workspace-controller
       name: '@deepseek-ai/dsh-api-workspace-controller'
+      config:
+        installationDirectory: !!js "ctx.get('profileContext')?.name === 'desktop' ? process.env.DSH_DESKTOP_INSTALLATION_DIRECTORY : undefined"
     - id: workspace-files
       name: '@deepseek-ai/dsh-api-workspace-files'
     - id: terminal-controller
@@ -251,8 +258,12 @@
       name: '@deepseek-ai/dsh-workspace-changes'
     - id: ui-workspace
       name: '@deepseek-ai/dsh-client-ui-workspace'
+    - id: input-trigger
+      name: '@deepseek-ai/dsh-client-input-trigger'
     - id: ui-input-trigger
       name: '@deepseek-ai/dsh-client-ui-input-trigger'
+    - id: client-commands
+      name: '@deepseek-ai/dsh-client-commands'
     - id: ui-commands
       name: '@deepseek-ai/dsh-client-ui-commands'
     - id: ui-skill
@@ -291,8 +302,6 @@
   disabled: true
 - id: tool-fs-search
   disabled: true
-- id: tool-str-replace-editor
-  disabled: true
 - id: skill-filesystem
   disabled: true
 - id: tool-skill
@@ -311,8 +320,6 @@
   disabled: true
 - id: tool-subagent-control
   disabled: true
-- id: tool-subagent-list-agents
-  disabled: true
 - id: tool-subagent
   disabled: true
 - id: tool-subagent-fork
@@ -323,11 +330,10 @@
   disabled: true
 - id: tool-web
   disabled: true
-- insert:
-    - id: agent-preset-registry
-      name: '@deepseek-ai/dsh-agent-preset-registry'
-      config:
-        default: standard
+- id: agent-preset-registry
+  disabled: false
+  config:
+    default: ptc
 - id: session-telemetry-otel
   disabled: true
 - id: session-log-deepseek

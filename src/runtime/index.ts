@@ -159,9 +159,9 @@ try {
     ctx.provide('desktopCollabBroker', createCollabBroker(() => collaborationCredentials));
     if (process.platform === 'darwin' || process.platform === 'win32') {
       ctx.provide('desktopFrameReceiver', { path: join(runtimeRoot, 'lib/native', process.platform + '-' + process.arch, 'frame-forwarding.node') });
-      await ctx.plugin(await import(pathToFileURL(join(runtimeRoot, 'app', 'shared-texture.js')).href));
+      await ctx.use(await import(pathToFileURL(join(runtimeRoot, 'app', 'shared-texture.js')).href));
     }
-    await ctx.plugin(PluginPackages, { resolution });
+    await ctx.use(PluginPackages, { resolution });
   });
   const connection = context.get('connection');
   const extensionUtils = require(join(dirname(require.resolve('playwright-core/package.json')), 'lib/tools/utils/extension.js'));

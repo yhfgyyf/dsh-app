@@ -17,11 +17,12 @@ exports.install = workspace => {
   copyFileSync(join(fixtures, 'sample.docx'), join(folder, '大写.DOCX'));
   writeFileSync(join(folder, 'table.csv'), '\ufeff项目,数量,说明\r\n中文数据,42,"含逗号,仍在一格"\r\n');
   writeFileSync(join(folder, 'broken.docx'), 'This is a damaged Word file.');
+  writeFileSync(join(folder, 'navigation.log'), 'log entry\n'.repeat(699) + '行号定位成功\n' + 'log entry\n'.repeat(30));
   writeFileSync(join(folder, 'old.doc'), Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
   const outside = join(dirname(workspace), '工作区外文本.txt');
   copyFileSync(join(fixtures, 'utf16le.txt'), outside);
   return [...Object.keys(manifest.files).filter(name => name !== 'sample.png'), 'sample.mp4', 'legacy.xls', 'sample.ods', '大写.DOCX', 'table.csv', 'broken.docx', 'old.doc']
-    .map(name => `[${name}](常见%20文档/${encodeURIComponent(name)})`).join(' · ') + `\n\n工作区外：\`${outside}\``;
+    .map(name => `[${name}](常见%20文档/${encodeURIComponent(name)})`).join(' · ') + ` · [定位日志](常见%20文档/navigation.log#L700)\n\n工作区外：\`${outside}\``;
 };
 
 exports.run = async ({ host, until, report, data }) => {
@@ -37,11 +38,32 @@ exports.run = async ({ host, until, report, data }) => {
     await until(() => js(`Array.from(document.querySelectorAll('[role="menuitem"]')).some(item=>item.textContent.trim()===${JSON.stringify(title)})`), 'Document viewer choice missing: ' + title);
     await js(`Array.from(document.querySelectorAll('[role="menuitem"]')).find(item=>item.textContent.trim()===${JSON.stringify(title)}).click()`);
   };
-  for (const name of ['utf8.txt', 'utf8-bom.txt', 'utf16le.txt', 'utf16be.txt', 'gbk.txt', '工作区外文本.txt']) {
+  for (const [name, encoding] of [
+    ['utf8.txt', 'UTF-8'], ['utf8-bom.txt', 'UTF-8'], ['utf16le.txt', 'UTF-16LE'],
+    ['utf16be.txt', 'UTF-16BE'], ['gbk.txt', 'GB18030'], ['工作区外文本.txt', 'UTF-16LE'],
+  ]) {
     await open(name);
-    await until(async () => (await text('[data-document-preview="text"]')).includes('桌面文本预览：你好，世界。'), name + ' did not decode Chinese text');
+    // All fixtures share the same sentence. Wait for the new Blob, not the previous tab's text.
+    await until(() => js(`(() => {
+      const viewer = ${visible('[data-document-preview="text"]')};
+      const url = viewer?.closest('[data-textpreview-url]')?.dataset.textpreviewUrl;
+      return url && decodeURIComponent(url).endsWith(${JSON.stringify('/' + name)})
+        && viewer.querySelector('label span')?.textContent === ${JSON.stringify(encoding)}
+        && viewer.querySelector('[data-code-viewer] .cm-content')?.innerText.includes('桌面文本预览：你好，世界。');
+    })()`), name + ' did not decode Chinese text as ' + encoding);
+    if (name === 'utf8.txt') writeFileSync(join(data, 'utf8-preview.png'), (await host.capturePage()).toPNG());
   }
   report.checks.push('Actual sidebar reads UTF-8, UTF-8 BOM, UTF-16LE/BE and GBK Chinese TXT, including a workspace-external absolute path');
+  await open('navigation.log');
+  await until(() => js(`(() => {
+    const line = ${visible('[data-document-preview="text"] [data-code-viewer-mark="700"]')};
+    const scroller = line?.closest('.cm-scroller');
+    if (!scroller || !line.textContent.includes('行号定位成功')) return false;
+    const row = line.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+    return scroller.scrollTop > 0 && row.top >= view.top - 1 && row.bottom <= view.bottom + 1;
+  })()`), 'The official viewer did not navigate to the requested line of a decoded log');
+  writeFileSync(join(data, 'log-navigation.png'), (await host.capturePage()).toPNG());
+  report.checks.push('Decoded logs use the official code viewer and reveal offscreen Markdown line targets');
 
   // The Office frame has an opaque origin; inspect it through Electron's test API.
   const officeFrame = async marker => {

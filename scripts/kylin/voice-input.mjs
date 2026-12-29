@@ -25,7 +25,7 @@ export function patchKylinVoice(runtime) {
   const hash = createHash('sha256').update(source).digest('hex');
   if (hash === '5d35122f33ba3c4bfdbf63db226ba23a24ad31e1fea969cc0d532f8be0221b66') return;
   const anchor = 'const patchPath = join(dir, PROFILE_PATCH_FILENAME);\n\tconst patches = options.userLayer !== false';
-  if (hash !== 'b51a20de2fb58ee542f28be891529d922a8704160f1764ab6d59ab2e568e53e0' ||
+  if (hash !== '8e97068b4f542385adadc8b14e77c66afb9ec67c9f58dda028c72146ee8ca1d6' ||
       source.split(anchor).length !== 2) throw new Error('Review the Kylin voice input adapter against dsh-app-boot');
   writeFileSync(path, source.replace(anchor, 'deduplicateDesktopVoice(layers);\n\t' + anchor) + '\n' + deduplicateDesktopVoice + '\n');
 }

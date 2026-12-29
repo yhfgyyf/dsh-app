@@ -12,7 +12,7 @@ const viewStart = source.indexOf('function TextPreview(');
 const viewEnd = source.indexOf('const mode = selected?.loading;', viewStart);
 assert.ok(storeStart > 0 && storeEnd > storeStart && viewStart > 0 && viewEnd > viewStart);
 const createStore = new Function('_deepseek_ai_dsh_client_store', source.slice(storeStart, storeEnd) + '\nreturn createTextStore;')({ defineStore: (spec: unknown) => spec });
-const plain = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/text';
+const code = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/code';
 const html = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/html';
 
 function harness() {
@@ -20,11 +20,11 @@ function harness() {
   const state = spec.init();
   const effects: (() => void)[] = [];
   // Execute the published component's selection and effect before loading begins.
-  const preview = new Function('react', 'hostFileOf', 'matchingDocumentPreviews', 'PLAIN_BODY_ID', 'unviewableBinaryPath', 'binaryDocumentPath', `${source.slice(viewStart, viewEnd)} return selected; }\nreturn TextPreview;`)(
+  const preview = new Function('react', 'hostFileOf', 'matchingDocumentPreviews', 'CODE_BODY_ID', 'unviewableBinaryPath', 'binaryDocumentPath', `${source.slice(viewStart, viewEnd)} return selected; }\nreturn TextPreview;`)(
     { useMemo: (fn: () => unknown) => fn(), useEffect: (fn: () => void) => effects.push(fn) },
     () => ({ path: '/fixture.html' }),
     (definitions: { id: string }[]) => definitions.filter(item => item.id === html),
-    plain,
+    code,
     () => false,
     () => false,
   );
@@ -33,7 +33,7 @@ function harness() {
     useTabInfo: () => ({ tab: { id: tabId, contentId: 'file:fixture.html', navigation: { revision, params } } }),
     useResource: () => ({ status: 'none' }),
     useStore: (select: Function) => select(state),
-    useDocumentPreviews: () => [{ id: html, loading: 'bytes-complete' }, { id: plain, loading: 'text-pages' }],
+    useDocumentPreviews: () => [{ id: html, loading: 'bytes-complete' }, { id: code, loading: 'text-pages' }],
     useContextMenu: () => ({ getTriggerProps: () => ({}) }),
     actions,
   }).id;
@@ -41,19 +41,19 @@ function harness() {
   return { state, actions, render, flush };
 }
 
-test('an explicit source navigation renders plain text immediately and is consumed once', () => {
+test('an explicit source navigation renders code text immediately and is consumed once', () => {
   const { state, render, flush } = harness();
   assert.equal(render(1), html, 'Ordinary HTML keeps its automatic renderer');
   flush();
-  assert.equal(render(2, { source: true }), plain, 'Source is plain on the initial render before effects');
+  assert.equal(render(2, { source: true }), code, 'Source is code on the initial render before effects');
   assert.equal(state.byTab.one, undefined);
   flush();
-  assert.equal(state.byTab.one.rendererId, plain);
+  assert.equal(state.byTab.one.rendererId, code);
   assert.equal(state.byTab.one.sourceRevision, 2);
   assert.equal(state.byTab.one.revision, undefined, 'Source consumption is separate from line navigation');
 });
 
-test('manual viewer choices survive remount and reload; a fresh source revision requests plain again', () => {
+test('manual viewer choices survive remount and reload; a fresh source revision requests code again', () => {
   const { state, actions, render, flush } = harness();
   render(7, { source: true });
   flush();
@@ -66,11 +66,11 @@ test('manual viewer choices survive remount and reload; a fresh source revision 
   assert.equal(state.byTab.one.sourceRevision, 7);
   assert.equal(render(8, { line: 3 }), html, 'A line navigation preserves the manual viewer');
   flush();
-  assert.equal(render(9, { source: true }), plain);
+  assert.equal(render(9, { source: true }), code);
   flush();
   assert.equal(state.byTab.one.sourceRevision, 9);
   actions.selected('one', undefined);
   assert.equal(render(9, { source: true }), html, 'Choosing automatic also preserves the consumed revision');
   flush();
-  assert.equal(render(9, { source: true }, 'two'), plain, 'Source consumption is scoped to the tab');
+  assert.equal(render(9, { source: true }, 'two'), code, 'Source consumption is scoped to the tab');
 });

@@ -21,7 +21,7 @@ assert.match(extractFile(join(installed, 'resources/app.asar'), join('dist', 'ma
 for (const name of ['app/task-notifications.ts', 'node_modules/dsh-desktop-surface/task-notifications.js']) assert.equal(existsSync(join(runtime, name)), true, name);
 assert.deepEqual(JSON.parse(await readFile(join(runtime, 'local-plugins/package.json'), 'utf8')), { private: true });
 assert.deepEqual(await readdir(join(runtime, 'local-plugins')), ['package.json']);
-for (const name of ['dsh-p2p-collab', 'dsh-side-chat', 'dsh-sim', 'dsh-context', 'dsh-orchestrator', 'dsh-univer-office', 'dsh-open-artifact', 'dsh-read-aloud-local', '@deepseek-ai/dsh-subagent-codex']) {
+for (const name of ['dsh-p2p-collab', 'dsh-ask-dsh', 'dsh-side-chat', 'dsh-sim', 'dsh-context', 'dsh-orchestrator', 'dsh-univer-office', 'dsh-open-artifact', 'dsh-read-aloud-local', '@deepseek-ai/dsh-subagent-codex']) {
   for (const folder of ['node_modules', 'plugins']) assert.equal(existsSync(join(runtime, folder, name)), false, name);
 }
 assert.equal(JSON.parse(await readFile(join(runtime, 'package.json'), 'utf8')).dependencies?.['dsh-p2p-collab'], undefined);

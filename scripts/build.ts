@@ -100,7 +100,16 @@ if (kylinBuild) {
     await copyFile(resolve(root, 'src/runtime', file), resolve(root, 'dist/runtime', file));
   }
 }
-for (const preset of ['standard', 'chat', 'ptc', 'minimal', 'cordis']) desktopPatch += '\n' + await readFile(resolve(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets', `${preset}.patch.yml`), 'utf8');
+for (const preset of ['ptc', 'chat', 'standard', 'minimal']) {
+  let declaration = await readFile(resolve(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets', `${preset}.patch.yml`), 'utf8');
+  if (preset === 'minimal') {
+    // Expose Minimal on Desktop without changing its tools or enabling Computer Use.
+    const hidden = /^        availability: hidden\r?\n/m;
+    if (!hidden.test(declaration)) throw new Error('Review Desktop visibility for the upstream Minimal preset.');
+    declaration = declaration.replace(hidden, '');
+  }
+  desktopPatch += '\n' + declaration;
+}
 await writeFile(desktopPatchPath, desktopPatch);
 // Evaluate desktop overrides with the package's own React and components.
 async function componentAdapter(entry: string) {

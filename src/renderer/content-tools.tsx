@@ -192,9 +192,12 @@ function ContentTools({ ctx, waitForInput, previews }: { ctx: ContentContext; wa
         // Chat and /side use the native Quote interaction. This fallback only
         // supplies the same actions for document previews outside a Chat view.
         if (start?.closest('[data-conversation-content]')) { setSelection(undefined); return; }
+        // The read-only CodeMirror view only mounts the viewport. Read its selection
+        // from the editor state to include offscreen lines without using the clipboard.
+        const code = start?.closest<HTMLElement & { dshReadSelection?(): string }>('[data-code-viewer] .cm-content[aria-readonly="true"]');
         if (!id || !selected || selected.isCollapsed || !selected.rangeCount || !root || !end || contentRoot(end) !== root || !visibleContent(root)
-          || start?.closest('input, textarea, [contenteditable], [data-desktop-content-tools]')) { setSelection(undefined); return; }
-        const text = selected.toString();
+          || (code ? !code.contains(end) : start?.closest('input, textarea, [contenteditable], [data-desktop-content-tools]'))) { setSelection(undefined); return; }
+        const text = code ? code.dshReadSelection?.() ?? '' : selected.toString();
         if (!text.trim()) { setSelection(undefined); return; }
         const rect = selected.getRangeAt(0).getBoundingClientRect();
         const viewport = root.getBoundingClientRect();
@@ -209,6 +212,17 @@ function ContentTools({ ctx, waitForInput, previews }: { ctx: ContentContext; wa
       const focused = contentRoot(document.activeElement);
       const root = browser ? contentRoot(browser) : (lastRoot.current && visibleContent(lastRoot.current) ? lastRoot.current : undefined) ?? focused ?? mainRoot();
       const id = owner();
+      // CodeMirror virtualizes lines. Its own finder can search the entire document.
+      const viewer = root?.hasAttribute('data-dockkit-content')
+        ? [...root.querySelectorAll<HTMLElement>('[data-code-viewer]')].find(visibleContent) : undefined;
+      const toggle = viewer?.querySelector<HTMLButtonElement>('button[aria-keyshortcuts$="+S"]');
+      if (toggle) {
+        setSelection(undefined);
+        setSearch(undefined);
+        const field = viewer?.querySelector<HTMLInputElement>('[data-search-field] input[name="search"]');
+        if (field) { field.focus(); field.select(); } else toggle.click();
+        return;
+      }
       if (root && id && visibleContent(root)) { setSelection(undefined); setSearch({ owner: id, root, revision: ++serial.current }); }
     };
     const key = (event: KeyboardEvent) => {

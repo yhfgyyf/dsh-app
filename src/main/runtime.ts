@@ -10,7 +10,7 @@ import type { BrowserUseConfig } from '../shared/browser-use.ts';
 import { readTaskEvent, type TaskEvent } from '../shared/task-notifications.ts';
 
 export type RuntimeReady = { type: 'ready'; endpoint: string; launchUrl: string; graph: BootGraph; hostPlugins: string[] };
-type RuntimeOptions = { askEvent?: (message: any) => void; textures?: DesktopHostChannel; runtimeRoot: string; entry: string; home: string; configHome?: string; cwd: string; onExit: (code: number | null, signal: NodeJS.Signals | null) => void; simNotice?: (id: unknown, kind: unknown) => void; taskEvent?: (event: TaskEvent) => void; remoteState?: (state: RemoteRuntimeState) => void; localRemoteAction?: (action: LocalRemoteAction) => Promise<unknown>; pickDirectory?: () => Promise<string | null> };
+type RuntimeOptions = { installationDirectory?: string; askEvent?: (message: any) => void; textures?: DesktopHostChannel; runtimeRoot: string; entry: string; home: string; configHome?: string; cwd: string; onExit: (code: number | null, signal: NodeJS.Signals | null) => void; simNotice?: (id: unknown, kind: unknown) => void; taskEvent?: (event: TaskEvent) => void; remoteState?: (state: RemoteRuntimeState) => void; localRemoteAction?: (action: LocalRemoteAction) => Promise<unknown>; pickDirectory?: () => Promise<string | null> };
 export async function availableDesktopPort(port: number): Promise<number> {
   if (!port) return 0;
   return new Promise((resolve, reject) => {
@@ -96,7 +96,7 @@ export class DesktopRuntime {
     const child = spawn(join(this.options.runtimeRoot, 'bin', process.platform === 'win32' ? 'node.exe' : 'node'), nodeArguments, {
       cwd: this.options.cwd,
       windowsHide: true,
-      env: { ...process.env, DSH_HOME: this.options.configHome ?? this.options.home, DSH_DESKTOP_CONFIG_HOME: this.options.configHome ?? this.options.home, DSH_ASK_DESKTOP: '1', DSH_ASK_WINDOW: '1', DSH_DESKTOP_STATE_HOME: this.options.home, DSH_DESKTOP_RUNTIME_ROOT: this.options.runtimeRoot, DSH_DESKTOP_PORT: String(port), DSH_TELEMETRY_DISABLED: '1' },
+      env: { ...process.env, DSH_DESKTOP_INSTALLATION_DIRECTORY: this.options.installationDirectory, DSH_HOME: this.options.configHome ?? this.options.home, DSH_DESKTOP_CONFIG_HOME: this.options.configHome ?? this.options.home, DSH_ASK_DESKTOP: '1', DSH_ASK_WINDOW: '1', DSH_DESKTOP_STATE_HOME: this.options.home, DSH_DESKTOP_RUNTIME_ROOT: this.options.runtimeRoot, DSH_DESKTOP_PORT: String(port), DSH_TELEMETRY_DISABLED: '1' },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     this.child = child;

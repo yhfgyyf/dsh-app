@@ -1,4 +1,4 @@
-// Pinned to Harness 0.4.0-alpha.1. invoke_tool forwards cua_run_code with a
+// Pinned to Harness 0.4.1-alpha.1. invoke_tool forwards cua_run_code with a
 // private execution ID, but never publishes a tool/call for that ID.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -53,8 +53,8 @@ export function patchKylinPtc(runtime) {
     source => source.replaceAll('parentCallId: exec.callId,', 'parentCallId: loggedParent(toolName, exec),') + '\n' + loggedParent + '\n');
   // The zstd worker embeds its own copy of the JSONL scanner.
   for (const [file, sha] of [
-    ['index.js', '89481085c5587d77743d58a0dc7f2fe28fa7457735d9d5900b5765254e2523f3'],
-    ['worker.cjs', 'eb1ff6922f80f962b8fe665be6491df6577885ad94e062590bd312a1f261e7cc'],
+    ['index.js', '908596d718d89051d6a4d487a34fa47139f908e4077ee4938a3058a88c68ceb3'],
+    ['worker.cjs', '843eb0e65e4f2e6bb48f0e7cbe2c3bd3c02f71c10fd69225f89cd3159c064afb'],
   ]) {
     patch('dsh-session-persistence-jsonl/lib/' + file, sha, source => source.replace(
       'const artifact = this.restore.finish();\n\t\tassertReleasedV4Relationships(artifact, KNOWN_SESSION_EVENT_TYPES);',

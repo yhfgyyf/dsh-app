@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { transformWithOxc } from 'vite';
+import { parseFileAddress } from '@deepseek-ai/dsh-util-workspace-path';
 import { decodePreviewText, TEXT_ENCODINGS } from '../src/shared/document-preview.ts';
 
 const source = await readFile(new URL('../src/renderer/document-preview.tsx', import.meta.url), 'utf8');
@@ -12,7 +13,7 @@ assert.ok(start >= 0 && end > start);
 const { code } = await transformWithOxc(source.slice(start, end).replace('export interface DocumentProps', 'interface DocumentProps'), 'text-preview.tsx', {
   lang: 'tsx', jsx: { runtime: 'classic', pragma: 'h', pragmaFrag: 'Fragment', development: false },
 });
-const component = new Function('useEffect', 'useMemo', 'useRef', 'useState', 'decodePreviewText', 'TEXT_ENCODINGS', 'h', 'Fragment', 'requestAnimationFrame', 'cancelAnimationFrame', code + '\nreturn TextDocument;');
+const component = new Function('useEffect', 'useMemo', 'useRef', 'useState', 'decodePreviewText', 'TEXT_ENCODINGS', 'h', 'Fragment', 'requestAnimationFrame', 'cancelAnimationFrame', 'parseFileAddress', code + '\nreturn TextDocument;');
 type Tree = { type: unknown; props: Record<string, any> };
 const children = (tree: Tree): unknown[] => [tree.props.children].flat(Infinity);
 function find(tree: Tree, predicate: (tree: Tree) => boolean): Tree | undefined {
@@ -28,7 +29,7 @@ function textOf(value: unknown): string {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 }
 
-function harness(text: string, line: unknown = 3) {
+function harness(text: string, line: unknown = 3, viewerProps: object = {}) {
   const controller = new AbortController();
   const tab = { visible: true, signal: controller.signal, navigation: { revision: 1, params: { line } } };
   let hooks: any[] = [], cursor = 0, effects: (() => void)[] = [], nextFrame = 0, writes = 0, scroll = 0;
@@ -58,8 +59,9 @@ function harness(text: string, line: unknown = 3) {
     Symbol('fragment'),
     (callback: FrameRequestCallback) => { frames.set(++nextFrame, callback); return nextFrame; },
     (id: number) => frames.delete(id),
+    parseFileAddress,
   );
-  let props = { resourceAddress: 'dsh-resource://file/session/s1/notes.txt', content: { kind: 'bytes', data: new TextEncoder().encode(text) }, wrap: false, useTabInfo: () => ({ tab }) };
+  let props = { resourceAddress: 'dsh-resource://file/session/s1/notes.txt', content: { kind: 'bytes', data: new TextEncoder().encode(text) }, wrap: false, useTabInfo: () => ({ tab }), ...viewerProps };
   let tree: Tree;
   const render = () => {
     cursor = 0;
@@ -82,6 +84,51 @@ function harness(text: string, line: unknown = 3) {
     remount() { for (const hook of hooks) hook?.cleanup?.(); hooks = []; effects = []; return render(); },
   };
 }
+
+test('decoded TXT uses the official viewer and reveals the pending line only after lazy mount', () => {
+  const text = '首行\n第二行\n第三行\n第四行';
+  const revealed: number[] = [];
+  const navigation = { revealLine: (line: number) => revealed.push(line), restoreScroll() {} };
+  let viewer: any;
+  const state = harness(text, 3, {
+    renderFactorySlot(name: string, props: unknown) {
+      assert.equal(name, 'code.viewer');
+      viewer = props;
+      return { type: 'viewer', props: {} };
+    },
+    scrollportRef(node: unknown, owned: unknown) {
+      assert.equal(node, state.host);
+      assert.equal(owned, navigation);
+    },
+  });
+  state.render(); state.frame();
+  assert.equal(viewer.path, 'notes.txt');
+  assert.equal(viewer.code, text);
+  assert.equal(viewer.partial, false);
+  viewer.scrollportRef(state.host, navigation);
+  state.render(); state.frame();
+  state.setWrap(true); state.frame();
+  assert.equal(viewer.wrap, true);
+  assert.deepEqual(revealed, [3]);
+  state.tab.navigation = { revision: 2, params: { line: 4 } };
+  state.render(); state.frame();
+  assert.deepEqual(revealed, [3, 4]);
+});
+
+test('a failed viewer falls back to readable text and still honors pending line navigation', () => {
+  let failed: () => void;
+  const state = harness('one\ntwo\nthree', 3, {
+    renderFactorySlot(_name: string, props: { onLoadFailure(): void }) {
+      failed = props.onLoadFailure;
+      return { type: 'viewer', props: {} };
+    },
+  });
+  state.render(); state.frame();
+  failed!();
+  const tree = state.render(); state.frame();
+  assert.equal(textOf(find(tree, node => node.type === 'pre')), 'one\ntwo\nthree');
+  assert.equal(state.host.scrollTop, 88);
+});
 
 test('TXT navigation reveals the requested line after the owner restores its scroll position', () => {
   const content = '第一行\r\n第二行\r\n目标行\r\n最后一行';

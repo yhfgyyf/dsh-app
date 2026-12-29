@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { join, resolve } = require('node:path');
-const { _electron } = require('../.runtime/node_modules/playwright-core');
+const { launch } = require('./isolated-desktop.cjs');
 
 const root = resolve(__dirname, '..');
 fs.mkdirSync(join(root, '.test-data'), { recursive: true });
@@ -12,11 +12,7 @@ const existing = join(home, '已有 项目'), created = join(home, '新建 项�
 fs.mkdirSync(existing);
 
 async function run(restart) {
-  const client = await _electron.launch({
-    executablePath: require('electron'), args: [root, '--lang=zh-CN', '--use-mock-keychain', '--mute-audio'],
-    env: { ...process.env, DSH_DESKTOP_DATA_DIR: join(home, 'data'), DSH_HOME: config,
-      DSH_DESKTOP_CONFIG_HOME: config, DSH_TELEMETRY_DISABLED: '1' },
-  });
+  const client = await launch(home, config);
   try {
     const page = await client.firstWindow();
     page.setDefaultTimeout(12000);
@@ -39,6 +35,8 @@ async function run(restart) {
     await intro.waitFor({ timeout: 1200 }).catch(() => {});
     if (await intro.isVisible()) await intro.getByRole('button', { name: '关闭', exact: true }).click();
     assert.equal(await add.count(), 1);
+    // The default session can still dismiss the picker during startup.
+    await page.locator('[data-conversation-content][data-conversation-session]:not([data-conversation-session=""]) [contenteditable="true"][data-phase="plain"]').first().waitFor({ state: 'attached' });
     await pick.click();
     await item.waitFor();
     assert.equal(await item.count(), 1);
@@ -60,11 +58,15 @@ async function run(restart) {
     const calls = () => client.evaluate(() => globalThis.pickerCalls);
     await item.click();
     await item.waitFor({ state: 'hidden' });
+    assert.deepEqual(await calls(), [[true, ['openDirectory', 'createDirectory']]]);
+    assert.equal(await page.getByRole('treeitem', { name: /已有 项目|新建 项目/ }).count(), 0);
     await add.click();
     await expectRows('已有 项目');
+    await pick.filter({ hasText: '已有 项目' }).waitFor();
     await pick.click();
     await item.click();
     await expectRows('新建 项目');
+    await pick.filter({ hasText: '新建 项目' }).waitFor();
     assert.deepEqual(await calls(), Array(3).fill([true, ['openDirectory', 'createDirectory']]));
     assert.ok(fs.statSync(created).isDirectory());
     console.log('Native picker IPC, cancel, existing and new folder passed.');
@@ -79,4 +81,5 @@ async function run(restart) {
   const profile = join(home, 'data/core/profiles/desktop');
   assert.deepEqual(JSON.parse(fs.readFileSync(join(profile, 'local-plugins/package.json'))), { private: true });
   assert.ok(!fs.existsSync(join(profile, 'node_modules/dsh-desktop-workspace-picker')));
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().finally(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }))
+  .catch(error => { console.error(error); process.exitCode = 1; });

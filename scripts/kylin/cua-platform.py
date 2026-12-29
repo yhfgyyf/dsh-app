@@ -6,10 +6,10 @@ import sys
 root = Path(sys.argv[1])
 lib = root / 'node_modules/@deepseek-ai/dsh-cua/lib'
 hashes = {
-    'index.js': '11241d0197c6dfadc5cd379abb16ba7c1caa1ae3b9dc7d772e9cabc001aeed4f',
-    'typert.host.js': 'e2900169963d72328cf228bcaa422e6b31a4b3da6256c8937df6619749e33fe8',
-    'typert.remote-client.js': '35c5d7549b4dc501cd69c2cc8f38a994488d742d4e18d21d22e43564763924f7',
-    'client.js': 'c3c1c3f54aac6f1bc3e4d415f516eb16f6307e1a0255a24b045af7cbeba6c9b6',
+    'index.js': '4624d6af3807c79059f4c9923724a0bc9bb06dcd67731345aa852f74ba50f496',
+    'typert.host.js': '00850c092700b267fbff170d634d3f3e650e66bc39ca117e1930573fe95c1d03',
+    'typert.remote-client.js': '360482fe5bb8b4347b6ada69193c5b4fc7d39ed8b5ee4aad0d686af178e8975b',
+    'client.js': 'dd07cea96e661a7bfcdb10e3a52cfa21175569ab072c0b13444b69df10045395',
 }
 for name, digest in hashes.items():
     if hashlib.sha256((lib / name).read_bytes()).hexdigest() != digest:
@@ -21,9 +21,16 @@ for name in hashes:
     path = lib / name
     source = path.read_text()
     if name == 'client.js':
-        for prefix in ['"platform":zod.z.literal(', '"const":', 'case', '.platform===', '.platform!==']:
-            source = source.replace(prefix + '`windows`', prefix + '`linux`')
+        # Preserve Windows-style key labels, but use Linux for X11 permission schemas and UI.
+        for prefix in ['"platform": zod.z.literal(', '"const": ', 'case ', '.platform === ', '.platform !== ']:
+            if prefix + '"windows"' not in source:
+                raise ValueError('Computer Use platform contract changed')
+            source = source.replace(prefix + '"windows"', prefix + '"linux"')
         changes = {
+            '智能体只能访问你已授权的应用，并可在后台读取应用内容、操作应用。':
+                '智能体只能访问你已授权的应用。输入操作需要目标窗口位于前台。',
+            'The agent can access only apps you approve, and can read and control them in the background.':
+                'The agent can access only apps you approve. Input requires the focused window.',
             '自动化操作你选定的应用程序，且大多数情况下无需将应用切到前台。':
                 '麒麟 X11 可查看已授权应用的窗口。点击、键盘、滚动和文字输入都需要目标窗口位于前台。',
             'Automate actions in apps you choose, often in the background without bringing them to the foreground. ':

@@ -1,5 +1,5 @@
 const reads = new Set([
-  'session/list', 'session/search', 'session/events', 'session/modelCatalog', 'models/catalog', 'session/attachment',
+  'session/list', 'session/events', 'session/modelCatalog', 'models/catalog', 'session/attachment',
   'session/canOpenWorkspacePath', 'subagents/list', 'agentPresets/list', 'agentPresets/read',
   'llm/listProviders', 'permissionPresets/catalog', 'skills/list', 'messageFeedback/list',
   'pluginInventory/list', 'schedule/catalog', 'schedule/history',
@@ -15,7 +15,7 @@ const controls = new Set([
   'workspace/archiveSession', 'workspace/unarchiveSession', 'workspace/pinSession', 'workspace/unpinSession',
   'directoryPicker/createDirectory', 'job/kill', 'messageFeedback/put', 'messageFeedback/delete', '$events/result',
 ]);
-const streams = new Set(['$events', 'session/follow', 'workspace/follow', 'session/control', 'job/list', 'job/follow']);
+const streams = new Set(['$events', 'session/follow', 'session/searchStream', 'workspace/follow', 'session/control', 'job/list', 'job/follow']);
 const controlStreams = new Set(['workspaceFiles/changes', 'terminal/follow', 'terminal/retain']);
 const collabControls = new Set(['state', 'identity', 'sync', 'catalog', 'detail', 'candidates', 'history', 'inbox', 'read', 'create', 'update', 'follow', 'accept', 'validate', 'complete', 'upload', 'download', 'profile', 'draft-get', 'draft-put', 'start', 'run', 'cancel', 'attempt-pause', 'attempt-resume', 'attempt-configure', 'attempt-withdraw', 'reply', 'generated-file', 'publish-run']);
 

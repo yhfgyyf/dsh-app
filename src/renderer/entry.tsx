@@ -84,7 +84,7 @@ async function bootDesktop() {
   ctx.logger.exporter({ colors: false, export(message) {
     if (message.type === 'error') console.error('DSH 模块：', ...message.args);
   } });
-  await ctx.plugin(Loader);
+  await ctx.use(Loader);
   ctx.loader.internal = modules;
   await Promise.all(modules.manifest.plugins.filter((row: { immediately?: boolean }) => row.immediately).map((row: { id: string }) => modules.prefetch(row.id)));
   // Host HMR owns the server roster. The page-local shell survives graph
@@ -92,7 +92,7 @@ async function bootDesktop() {
   await ctx.loader.create({ name: DESKTOP_PLUGIN_ID });
   await modules.entries.start(ctx.loader, exports.parseBootManifest(hostGraph));
   await ctx.loader.await();
-  const failed = Array.from(ctx.loader.entries()).filter(entry => entry.fiber?.state !== 2);
+  const failed = Array.from(ctx.loader.entries()).filter(entry => !entry.fiber?.isReady);
   if (failed.length) {
     const details = await Promise.all(failed.map(async entry => {
       try { await entry.fiber?.await(); }

@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, writeFile, realpath, chmod, rename } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { nativeBuildEnvironment } from '../vendor/harness-desktop/apps/desktop/scripts/native-package-builds.mjs';
+import { verifyAppCastHelper } from '../vendor/harness-desktop/apps/desktop/scripts/verify-app-cast-helper.ts';
 import { buildCuaAnimator } from '../vendor/harness-desktop/apps/desktop/scripts/build-cua-animator.ts';
 import { verifySharedTextureAddons } from '../vendor/harness-desktop/apps/desktop/scripts/verify-shared-texture.mjs';
 import { createHash } from 'node:crypto';
@@ -63,10 +63,10 @@ if (process.platform === 'darwin' || process.platform === 'win32') {
   execFileSync(process.execPath, [nativeBuild, '--arch', target.arch], { stdio: 'inherit', windowsHide: true });
   await verifySharedTextureAddons(destination, target);
   if (process.platform === 'win32') {
-    // The npm provider includes the Windows helper. The preview producer links the installed Office SDK.
-    const capture = join(destination, 'node_modules/@deepseek-ai/dsh-app-cast');
-    execFileSync(process.execPath, [join(capture, 'native/build.mjs'), '--arch', target.arch],
-      { cwd: capture, env: nativeBuildEnvironment(target.arch), stdio: 'inherit', windowsHide: true });
+    // Harness 0.4.1 ships the capture helper and its build record alongside the Windows provider.
+    if (target.arch !== 'x64' && target.arch !== 'arm64') throw new Error(`Unsupported Windows architecture: ${target.arch}`);
+    const kit = JSON.parse(await readFile(join(destination, 'node_modules/@deepseek-ai/libreoffice-kit/package.json'), 'utf8'));
+    verifyAppCastHelper(destination, target.arch, kit.version);
   }
   buildCuaAnimator(destination, target);
 }

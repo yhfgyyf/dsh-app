@@ -77,7 +77,11 @@ try {
   await check('preset roster includes native modes and local auto router', async () => {
     const roster = await rpc('agentPresets/list');
     await writeFile(join(root, '.test-data/presets.json'), JSON.stringify(roster, null, 2));
-    for (const id of ['standard', 'ptc', 'minimal', 'cordis', 'auto', 'audit']) assert.ok(roster.presets.some((preset: any) => preset.id === id), `missing ${id}`);
+    for (const id of ['ptc', 'minimal', 'chat', 'auto', 'audit']) assert.ok(roster.presets.some((preset: any) => preset.id === id), `missing ${id}`);
+    assert.deepEqual(roster.presets.filter((row: any) => row.isDefault).map((row: any) => row.id), ['ptc']);
+    assert.equal(roster.legacyEnabled, false);
+    assert.equal(roster.unavailable.standard.id, 'standard');
+    assert.equal(roster.unavailable.cordis.id, 'standard');
     return roster;
   });
   await check('session creation, selection, rename, list and initial history', async () => {
@@ -176,7 +180,7 @@ try {
     const yaml = { parse: parseEntryYaml, stringify: stringifyEntryYaml };
     const file = join(root, '.test-data/fixture-owned/profiles/desktop/cordis.patch.yml');
     const original = await readFile(file, 'utf8');
-    const declaration = yaml.parse(await readFile(join(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'), 'utf8'))[0].insert[0];
+    const declaration = yaml.parse(await readFile(join(root, '.runtime/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml'), 'utf8'))[0].insert[0];
     declaration.id = id; declaration.config.id = id; declaration.config.name = '桌面测试预设';
     const waitFor = async (present: boolean) => {
       for (let i = 0; i < 100; i++) {

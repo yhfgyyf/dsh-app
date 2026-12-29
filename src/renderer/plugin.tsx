@@ -116,21 +116,21 @@ function DesktopSettings() {
     <UpdateScheduleSettings /></div>;
 }
 
-/** Route menu actions to their owners; search still uses a version-pinned UI control. */
+/** Route desktop menu actions through the registered client commands. */
 export function dispatchCommand(command: DesktopCommand, ctx: DesktopContext, browserId?: string) {
   switch (command) {
     case 'new-session': ctx.get('uiWorkspace').startSession(); break;
     case 'sidebar': ctx.layout.toggleSidebar(); break;
     case 'details': if (!ctx.sidebarRight.isExpanded()) ctx.sidebarRight.toggleExpanded(); break;
+    case 'search':
     case 'settings': {
       let target = document.activeElement;
       while (target?.shadowRoot?.activeElement != null && !target.matches('webview[data-sidebar-browser-frame]')) target = target.shadowRoot.activeElement;
       const top = [...document.querySelectorAll<HTMLElement>(modalSelector)].at(-1);
       const region = target?.closest('.xterm') ? 'terminal' : target?.matches('input, textarea, select, [contenteditable="true"], [contenteditable=""]') ? 'editable' : 'page';
-      ctx.shortcuts.registry.invoke('settings.open', { target, region, modal: top?.dataset.shortcutModal ?? (top === undefined ? null : 'other') });
+      ctx.shortcuts.registry.invoke(command === 'search' ? 'session.search' : 'settings.open', { target, region, modal: top?.dataset.shortcutModal ?? (top === undefined ? null : 'other') });
       break;
     }
-    case 'search': document.querySelector<HTMLButtonElement>('button.bhn1Oq_searchButton')?.click(); break;
     case 'find-content': window.dispatchEvent(new CustomEvent('dsh:find-content', { detail: browserId })); break;
   }
 }

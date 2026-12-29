@@ -59,7 +59,9 @@ try {
  const journal=desktop.follow('session/follow',{request:{address:{kind:'session',sessionId:created.sessionId},assistantStream:true}});
  await journal.wait(frames=>frames.some(f=>f.type==='snapshot'));
  const prompt={request:{sessionId:created.sessionId,requestId:crypto.randomUUID(),mode:'queue',content:[{type:'text',text:'Reply REMOTE_REPLY_OK. No tools.'}]}};
- const accepted = await rpc('session/prompt',prompt); const duplicate = await rpc('session/prompt',prompt); assert.deepEqual(duplicate,accepted);
+ const accepted = await rpc('session/prompt',prompt); const duplicate = await rpc('session/prompt',prompt);
+ assert.deepEqual(accepted,{accepted:true,admitted:true});
+ assert.deepEqual(duplicate,{accepted:true});
  await journal.wait(frames=>frames.some(f=>f.type==='event' && f.event.type==='turn/end'),20000);
  assert.ok(journal.frames.some(f=>f.type==='event' && f.event.type==='assistant/message' && JSON.stringify(f.event.data).includes('REMOTE_REPLY_OK')));
  assert.equal(journal.frames.find(f=>f.type==='event' && f.event.type==='turn/end').event.data.reason.kind,'completed');

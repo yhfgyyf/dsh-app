@@ -74,35 +74,49 @@ async function start() {
 }
 try {
   await start();
-  for (const route of before ? ['standard'] : ['standard', 'code', 'minimal', 'cordis']) {
+  const checkRoute = async (route: string, preset: string, legacy = false) => {
     const id = (await client!.rpc('session/create', { request: { cwd: data, agentPreset: 'auto' } })).sessionId;
     const session = client!.follow('session/follow', { request: { address: { kind: 'session', sessionId: id }, assistantStream: true } });
     try {
       await session.wait(frames => frames.some(frame => frame.type === 'snapshot'));
       await client!.rpc('session/prompt', { request: { sessionId: id, requestId: randomUUID(), mode: 'queue', content: [{ type: 'text', text: `[fixture-route:${route}] Read this test request and reply AUTO_V4_OK. Do not call tools.` }] } });
       await session.wait(frames => logs.includes('format v4 message requires a producer-owned source kind') || frames.some(frame => frame.type === 'event' && frame.event.type === 'turn/end'), 20000);
-      await writeFile(join(data, `frames-${route}.json`), JSON.stringify(session.frames, null, 2));
+      await writeFile(join(data, `frames-${route}${legacy ? '-legacy' : ''}.json`), JSON.stringify(session.frames, null, 2));
       const events = session.frames.filter(frame => frame.type === 'event').map(frame => frame.event);
       if (before) {
         assert.equal(events.find(event => event.type === 'turn/end')?.data.reason.error?.message, 'format v4 message requires a producer-owned source kind');
         checks.push('reproduced exact V4 source error on first Auto prompt in actual DesktopRuntime');
-        break;
+        return;
       }
       assert.doesNotMatch(logs, /format v4 message requires a producer-owned source kind/);
       const classified = events.find(event => event.type.endsWith('/classified'));
       assert.ok(classified, 'Auto routing event must be persisted');
       assert.ok(classified.data.toolHints.length > 0, 'Exercise capability followup, not just mode switching');
-      const preset = route === 'code' ? 'ptc' : route;
+      assert.equal(classified.data.rawOutput, route);
       assert.equal(classified.data.finalPreset, preset);
+      assert.equal(classified.data.fallbackUsed, !legacy && ['standard', 'cordis'].includes(route));
+      assert.deepEqual(events.filter(event => event.type === 'agent-preset/selected').map(event => event.data.agentPreset), [preset]);
       assert.ok(events.some(event => event.type === 'assistant/message' && JSON.stringify(event.data).includes('AUTO_V4_OK')));
       assert.equal(events.find(event => event.type === 'turn/end').data.reason.kind, 'completed');
       const hint = events.flatMap(event => event.type === 'agent/inbox/spliced' ? event.data.inserted : []).find(message => JSON.stringify(message.content).includes('<auto-capability-hints>'));
       assert.equal(hint?.source.kind, 'plugin:dsh-auto-preset-router');
       sessions.push({ id, preset });
-      checks.push(`Auto -> ${preset}: first prompt, nonempty capability hints and completed reply`);
+      checks.push(`Auto ${route} -> ${preset} (legacy=${legacy}): first prompt, nonempty capability hints and completed reply`);
     } finally { session.close(); }
-  }
+  };
+  await checkRoute('standard', 'ptc');
   if (!before) {
+    await checkRoute('code', 'ptc');
+    await checkRoute('minimal', 'minimal');
+    await checkRoute('cordis', 'ptc');
+    const ns = 'agent-preset-registry';
+    const setting = (await client!.rpc('settings/describe')).namespaces.find((item: any) => item.ns === ns);
+    const updated = await client!.rpc('settings/update', { ns, patch: { legacyEnabled: true }, expectedRevision: setting.revision });
+    assert.equal((await client!.rpc('agentPresets/list')).legacyEnabled, true);
+    await checkRoute('standard', 'standard', true);
+    await checkRoute('cordis', 'standard', true);
+    await client!.rpc('settings/update', { ns, patch: { legacyEnabled: false }, expectedRevision: updated.revision });
+    assert.equal((await client!.rpc('agentPresets/list')).legacyEnabled, false);
     const id = (await client!.rpc('session/create', { request: { cwd: data, agentPreset: 'audit' } })).sessionId;
     const session = client!.follow('session/follow', { request: { address: { kind: 'session', sessionId: id } } });
     const auditApi = async (action: string, body?: object) => {
