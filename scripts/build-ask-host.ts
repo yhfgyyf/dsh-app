@@ -18,7 +18,12 @@ export async function buildAskHost(root: string, runtime: string) {
   const build = mkdtempSync(join(tmpdir(),'ask-host-'));
   const compile = join(build,'compile.cmd');
   copyFileSync(join(root,'scripts/ask-dsh-host.c'),join(build,'ask-dsh-host.c'));
-  writeFileSync(compile, '@echo off\\r\\ncall "'+setup+'" || exit /b 1\\r\\ncl /nologo /O2 /MT /W4 /Fe:ask-dsh.exe ask-dsh-host.c /link shell32.lib /SUBSYSTEM:WINDOWS\\r\\n');
+  writeFileSync(compile, [
+    '@echo off',
+    'call "'+setup+'" || exit /b 1',
+    'cl /nologo /O2 /MT /W4 /Fe:ask-dsh.exe ask-dsh-host.c /link shell32.lib /SUBSYSTEM:WINDOWS',
+    '',
+  ].join('\r\n'));
   execFileSync(process.env.ComSpec!, ['/d','/c','compile.cmd'],{cwd:build,windowsHide:true});
   copyFileSync(join(build,'ask-dsh.exe'),host);
   const pe = readFileSync(host);
