@@ -3,18 +3,7 @@
 <output id="error"></output>
 <section id="content" hidden>
 <img id="preview" alt="仅处理此图片">
-<div id="actions" class="line" style="margin-top:10px"><button id="ocr">提取文字</button><button id="translate">翻译图片</button></div>
-<section id="approval" class="box" hidden>
-<strong id="what"></strong>
-<label>识图模型<select id="model" aria-label="识图模型"></select></label>
-<label id="target">译为<select id="language"><option>简体中文</option><option>繁體中文</option><option>English</option><option>日本語</option><option>한국어</option><option>Français</option><option>Deutsch</option></select></label>
-<p>仅把上图交给所选服务商。图片会进入 DSH 附件存储，使用在线模型会将图片发送至该服务，可能产生费用。不会创建对话或调用工具。</p>
-<label><input type="checkbox" id="remember"> 此浏览器记住对该模型的允许</label>
-<button id="allow" class="main full">仅允许本次</button>
-</section>
-<output id="progress" aria-live="polite"></output>
-<div id="results"></div>
-<button id="ask" class="full">提问 · 仅将图片加入草稿</button>
+<button id="ask" class="full">在新窗口提问</button>
 </section>
 <button id="close" class="full">关闭</button>
 <script src="panel.js" type="module"></script></body></html>

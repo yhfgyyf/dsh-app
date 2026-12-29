@@ -1,53 +1,122 @@
-import {native,profile,modelIndex} from './api.js'
+import {native,modelIndex,destination,preferences,prefKey,discover,localLink,remote} from './api.js'
+import {bindWeb} from './web.js'
 const $=id=>document.getElementById(id)
-async function connect(pair=false){
-  $('error').textContent=''
-  $('connect').disabled=true
-  try{
-    await native(pair?'pair':'status')
-    $('status').textContent='已连接'
-    $('status').dataset.ready=''
-    $('pair').hidden=true
-    $('settings').disabled=false
-  }catch(e){
-    $('status').textContent='未连接'
-    delete $('status').dataset.ready
-    $('pair').hidden=false
-    $('error').textContent=e.message
-  }finally{$('connect').disabled=false}
-}
-$('connect').onclick=()=>connect(true)
-$('settings').onclick=async()=>{
-  const open=$('preferences').hidden
+let generation=0
+function expand(open){
   $('preferences').hidden=!open
   $('settings').setAttribute('aria-expanded',String(open))
-  $('error').textContent=''
-  if(!open)return
-  $('saved').textContent='正在读取 DSH 模型…'
-  try{
-    const {models}=await native('models')
-    const saved=await chrome.storage.local.get(['chat','vision','approved'])
-    $('reset').hidden=!saved.approved
-    for(const key of ['chat','vision']){
-      const list=key==='vision'?models.filter(m=>m.vision!==false):models
-      const select=$(key)
-      select.replaceChildren(new Option(list.length?'跟随 DSH':'暂无可用模型',''),...list.map(({model,provider},i)=>new Option(model+' · '+provider,String(i))))
-      const index=modelIndex(list,saved[key])
-      if(index>=0)select.value=String(index)
-      else if(saved[key])select.add(new Option('已选模型不可用，请重新选择','missing',true,true))
-      select.disabled=!list.length
-      select.onchange=async()=>{
-        if(select.value==='missing')return
-        const model=select.value===''?undefined:list[Number(select.value)]
-        if(model)await chrome.storage.local.set({[key]:{provider:model.provider,model:model.model}})
-        else await chrome.storage.local.remove(key)
-        if(key==='vision'){await chrome.storage.local.remove('approved');$('reset').hidden=true}
-        $('saved').textContent='已保存 · 仅用于 Ask DSH'
-      }
-    }
-    $('saved').textContent='仅用于 Ask DSH'
-  }catch(e){$('error').textContent=e.message;$('saved').textContent=''}
 }
-$('reset').onclick=async()=>{await chrome.storage.local.remove('approved');$('reset').hidden=true}
-$('code').textContent=(await profile()).code
+const names={desktop:'DSH Desktop',harness:'DeepSeek Harness'}
+function manage(open){
+  $('connections').hidden=!open
+  $('manage').setAttribute('aria-expanded',String(open))
+  if(open)$('models').hidden=true
+}
+async function choose(source,forget=false){
+  const link=localLink(source.backend)
+  try{
+    if(forget || !source.authorized)await native(forget?'forget':'authorize',{},undefined,link)
+    if(!forget)await chrome.storage.local.set({backend:source.backend})
+    await connect()
+  }catch(e){$('error').textContent=e.message}
+}
+async function sources(link,run){
+  const rows=await discover()
+  if(run!==generation)return
+  $('sources').replaceChildren()
+  for(const row of rows.filter(r=>r.available)){
+    const name=names[row.backend],active=!remote(link) && !!link===!!localLink(row.backend)
+    const item=document.createElement('div')
+    const title=document.createElement('span')
+    title.textContent=name
+    const button=document.createElement('button')
+    const forget=row.authorized && active
+    button.textContent=forget?'撤销授权':row.authorized?'切换':'允许连接'
+    button.setAttribute('aria-label',button.textContent+' · '+name)
+    if(forget)button.className='revoke'
+    button.onclick=async()=>{button.disabled=true;await choose(row,forget);button.disabled=false}
+    item.append(title,button)
+    $('sources').append(item)
+  }
+}
+async function connect(){
+  const run=++generation
+  const link=await destination()
+  if(run!==generation)return
+  $('active').textContent=remote(link)?link.origin||'WebUI':names[link?'harness':'desktop']
+  $('error').textContent=''
+  $('models').hidden=true
+  $('status').textContent='连接中'
+  delete $('status').dataset.ready
+  try{
+    await native('status',{},undefined,link)
+    if(run!==generation)return
+    $('status').textContent='已连接'
+    $('status').dataset.ready=''
+    manage(false)
+    if(!$('preferences').hidden)await loadModels(link,run)
+  }catch{
+    if(run!==generation)return
+    $('status').textContent='未连接'
+    $('active').textContent=''
+    expand(true)
+    manage(true)
+    await sources(link,run)
+  }
+}
+$('manage').onclick=async()=>{
+  if(!$('connections').hidden)return connect()
+  manage(true)
+  const run=++generation
+  await sources(await destination(),run)
+}
+chrome.commands.getAll().then(commands=>{
+  const key=commands.find(c=>c.name==='capture')?.shortcut
+  if(key)$('capture').title+=' · '+key
+})
+$('capture').onclick=async()=>{
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
+  if(!/^https?:/.test(tab?.url||'')){
+    $('error').textContent='请在普通网页中截图。'
+    return
+  }
+  await chrome.runtime.sendMessage({kind:'ask-dsh-capture',tabId:tab.id})
+  window.close()
+}
+$('settings').onclick=async()=>{
+  expand($('preferences').hidden)
+  if(!$('preferences').hidden)await connect()
+}
+$('bind').onclick=async()=>{
+  $('bind').disabled=true
+  try{await bindWeb();await connect()}
+  catch(e){$('error').textContent=e.message}
+  finally{$('bind').disabled=false}
+}
+async function loadModels(link,run){
+  const vision=$('vision'),language=$('language')
+  try{
+    const [{models},saved]=await Promise.all([native('models',{},undefined,link),preferences(link)])
+    if(run!==generation)return
+    const images=models.filter(m=>m.vision)
+    const auto=images.find(m=>m.autoVision)
+    const title=auto?'自动 · '+auto.model:images.length?'自动':'暂无可用模型'
+    vision.replaceChildren(new Option(title,''),...images.map(({model,provider},i)=>new Option(model+' · '+provider,String(i))))
+    if(auto)vision.options[0].title=auto.provider+' / '+auto.model
+    const index=modelIndex(images,saved.vision)
+    if(index>=0)vision.value=String(index)
+    else if(saved.vision)vision.add(new Option('已选模型不可用，请重新选择','missing',true,true))
+    vision.disabled=!images.length
+    vision.onchange=async()=>{
+      if(vision.value==='missing')return
+      const model=vision.value===''?undefined:images[Number(vision.value)]
+      const key=prefKey(link,'vision')
+      if(model)await chrome.storage.local.set({[key]:{provider:model.provider,model:model.model}})
+      else await chrome.storage.local.remove(key)
+    }
+    language.value=saved.language||'简体中文'
+    language.onchange=()=>chrome.storage.local.set({[prefKey(link,'language')]:language.value})
+    $('models').hidden=false
+  }catch(e){if(run===generation)$('error').textContent=e.message}
+}
 await connect()

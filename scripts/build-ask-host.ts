@@ -40,7 +40,7 @@ export async function buildAskHost(root: string, runtime: string) {
   await once(server,'listening');
   try {
     const output = promisify(execFile)(host, [origin], {env:{...process.env,DSH_DESKTOP_DATA_DIR:dir},encoding:'buffer',timeout:10000,windowsHide:true});
-    const body = Buffer.from(JSON.stringify({op:'status',text:'测试'}));
+    const body = Buffer.from(JSON.stringify({op:'status',id:randomUUID(),secret:'b'.repeat(64),text:'测试'}));
     const size = Buffer.alloc(4); size.writeUInt32LE(body.length);
     output.child.stdin!.end(Buffer.concat([size, body]));
     const {stdout} = await output;

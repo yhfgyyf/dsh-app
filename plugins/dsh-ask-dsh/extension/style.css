@@ -7,7 +7,6 @@ header{font-size:17px;letter-spacing:-.4px;margin-bottom:14px}
 header img{border-radius:7px}
 header small{margin-left:auto;letter-spacing:0;color:var(--quiet);font-size:12px}
 header small[data-ready]{color:light-dark(#197656,#6cd7a7)}
-h2{margin:18px 0 6px;font-size:15px}
 p,small{font-size:12px;line-height:1.65;color:var(--quiet);margin:7px 0;overflow-wrap:anywhere}
 button,select{color:inherit;font:inherit;background:var(--soft);border:1px solid transparent;border-radius:10px;padding:8px 12px;max-width:100%;cursor:pointer}
 select{padding:6px;width:100%;border-color:var(--edge)}
@@ -19,24 +18,32 @@ button:disabled{opacity:.55;cursor:default}
 .popup .box{margin:0 0 10px}
 .line>*{flex:1}
 label{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:13px}
-label select{flex:1;min-width:0}
-input{accent-color:#2476da}
 output{display:block;font-size:13px;color:var(--quiet);overflow-wrap:anywhere;margin:8px 0;white-space:pre-wrap}
 output:empty,[hidden]{display:none!important}
 #error{color:light-dark(#ae3b28,#ff9880)}
 #preview{background:var(--soft);border-radius:10px;display:block;max-height:217px;width:100%;object-fit:contain}
 pre{font:inherit;overflow-wrap:anywhere;white-space:pre-wrap;margin:5px 0 15px}
-#code{letter-spacing:2px;font:600 20px ui-monospace,monospace}
-hr{border:0;border-top:1px solid var(--edge);margin:14px 0}
 .popup{padding:12px 15px}
 .popup header{margin:0;gap:8px}
 .popup header small{font-weight:500;margin:0 0 0 4px;display:flex;align-items:center;gap:6px}
 .popup header small:before{content:'';display:block;width:6px;height:6px;background:currentColor;border-radius:50%}
-.popup #settings{display:grid;place-items:center;margin-left:auto;padding:5px;border-radius:7px;background:none;color:var(--quiet)}
-.popup #settings:hover,.popup #settings[aria-expanded=true]{color:var(--ink);background:var(--soft);border-color:transparent}
-.popup #preferences,.popup #pair{margin:12px 0 0;padding:12px 0 1px;border:0;border-top:1px solid var(--edge);border-radius:0}
-.heading{font-size:14px;font-weight:600}
+.popup header button{display:grid;place-items:center;padding:5px;border-radius:7px;background:none;color:var(--quiet)}
+.popup #capture{margin-left:auto}
+.popup header button:hover,.popup #settings[aria-expanded=true]{color:var(--ink);background:var(--soft);border-color:transparent}
+.popup header button:focus:not(:focus-visible){outline:none}
+.popup #preferences{margin:12px 0 0;padding:12px 0 1px;border:0;border-top:1px solid var(--edge);border-radius:0}
 .popup label{color:var(--quiet);font-size:12px;margin:13px 0 5px}
 .popup select{font-size:13px;padding:7px 9px;outline-offset:2px;text-overflow:ellipsis}
-.setting-note{font-size:12px;display:flex;align-items:center;justify-content:space-between;margin-top:13px;color:var(--quiet)}
-#reset{font-size:12px;padding:2px 5px;background:none}
+.popup #preferences{padding-top:4px}
+#models label:first-child{margin-top:8px}
+#manage,#sources>div,#bind{width:100%;display:flex;align-items:center;gap:6px;font-size:13px;background:none;border:0;padding:9px 0}
+#manage{margin-top:3px;padding-bottom:3px}
+#models:not([hidden])+#manage{border-top:1px solid var(--edge);border-radius:0;margin-top:15px;padding-top:12px}
+#active{color:var(--quiet);font-size:12px;margin-left:auto;max-width:63%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#manage svg{color:var(--quiet);flex:none}
+#manage[aria-expanded=true] svg{transform:rotate(90deg)}
+#sources button{font-size:12px;margin-left:auto;padding:5px 10px;border-radius:8px}
+#sources .revoke{background:none;color:var(--quiet)}
+#sources .revoke:hover{color:light-dark(#ae3b28,#ff9880)}
+#bind{border-top:1px solid var(--edge);border-radius:0;padding-bottom:3px}
+#manage:hover,#bind:hover{color:light-dark(#146749,#6cd7a7)}

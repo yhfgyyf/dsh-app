@@ -1,11 +1,11 @@
 {
   "name": "dsh-ask-dsh",
-  "version": "0.2.0",
-  "description": "Ask DSH · 划词在独立窗口提问，提取文字、翻译图片、添加图片到草稿，管理浏览器操作。",
+  "version": "0.6.0",
   "type": "module",
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./client": "./src/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
@@ -18,6 +18,10 @@
     "locale/*.json"
   ],
   "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": []
+    },
     "bundle": {
       "patch": "./cordis.patch.yml",
       "platforms": [

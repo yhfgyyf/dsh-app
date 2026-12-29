@@ -47,7 +47,7 @@ test('配对、校验、拒绝未授权请求、重复请求和隐式调用',asy
  assert.equal((await handle({...req,...invalid,id:crypto.randomUUID()})).ok,false)}
  assert.equal(count,0);assert.equal(forwarded.length,1)
 })
-test('文字只发往独立窗口，选择模型保留，网页不能指定工作目录或自动发送',async()=>{
+test('文字只发往独立窗口，忽略旧版模型偏好、工作目录和自动发送',async()=>{
  const drafts=[],questions=[]
  const handle=bridge({authorize:()=>true,forward:x=>drafts.push(x),question:x=>{questions.push(x);return {ok:true}}})
  const choice={provider:'local',model:'one'}
@@ -55,11 +55,11 @@ test('文字只发往独立窗口，选择模型保留，网页不能指定工�
  assert.equal((await handle(req))?.ok,true)
  await handle(req)
  assert.deepEqual(drafts,[])
- assert.deepEqual(questions,[{id,text:'quote',site:'sample.org',choice}])
+ assert.deepEqual(questions,[{id,text:'quote',site:'sample.org'}])
 })
-test('设置提供所有已启用的文本模型，识图仍限定支持图片的模型',async()=>{
+test('提问窗口提供已启用的文本模型，识图限定支持图片的模型',async()=>{
  const {catalog}=await import('../src/vision.js')
- const ctx={get:()=>({currentSelection:()=>({provider:'p',model:'a'})}),llm:{listProviders:()=>[{id:'p'}],listModels:async()=>[{id:'a',inputModalities:['text']},{id:'b',inputModalities:['text','image']}]}}
+ const ctx={get:()=>({currentSelection:()=>({provider:'p',model:'a'})}),llm:{listProviders:()=>[{id:'p'}],resolveModelInfo:async()=>({}),listModels:async()=>[{id:'a',inputModalities:['text']},{id:'b',inputModalities:['text','image']}]}}
  const models=await catalog(ctx)
  assert.deepEqual(models.map(x=>[x.model,x.vision,x.selected]),[['a',false,true],['b',true,false]])
 })
