@@ -1,7 +1,7 @@
 {
   "dsh": "0.4.1-alpha.1",
   "piAi": "1.12.0",
-  "patchSha256": "a41ab4921d952d3dcea0b058759fc81ce6c79d7a2f14862394e4091100ac41fe",
+  "patchSha256": "f5a80b828f0978facff079636534396ba218b6c968916b9d1458a8bc39414053",
   "officialPersistence": {
     "path": "@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
     "sha256": "908596d718d89051d6a4d487a34fa47139f908e4077ee4938a3058a88c68ceb3"
@@ -141,6 +141,11 @@
       "path": "@deepseek-ai/dsh-client-ui-workspace/lib/client.js",
       "before": "549a33af53e55dd4fc1df514fe103a993e6f106914193b03d8aceae3acbba799",
       "after": "de579f7a3885aebeb316b3c94fad86cacf01fee70a1e2ab80f6fd56e64ed84b2"
+    },
+    {
+      "path": "@deepseek-ai/dsh-client-ui-agent-preset/lib/client.js",
+      "before": "1e1e937ae89a4b77f5f16d2e8edfe821e89f8d4f8cf5a0ca3d7e3db86d2024c5",
+      "after": "2327e0f91760320d40ae9ac43e222d6c13d56a85b80f52a4785ab379510268f7"
     }
   ]
 }
