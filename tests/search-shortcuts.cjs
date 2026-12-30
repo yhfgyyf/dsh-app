@@ -119,8 +119,11 @@ function fixture(answer) {
       const field = popup.getByLabel('搜索当前内容');
       await field.fill(needle.toLowerCase());
       await until(async () => (await popup.locator('output').innerText()) === '1/1', 'Unexpected search count for ' + needle);
-      await until(() => page.evaluate(() => CSS.highlights.get('desktop-content-results')?.size === 1), 'Expected exactly one DOM highlight');
-      const content = await page.evaluate(() => Array.from(CSS.highlights.get('desktop-content-results'))[0].toString());
+      // A streaming reply can replace its ranges between browser round trips.
+      const content = await until(() => page.evaluate(() => {
+        const hits = CSS.highlights.get('desktop-content-results');
+        return hits?.size === 1 && Array.from(hits)[0].toString();
+      }), 'Expected exactly one nonempty DOM highlight');
       assert.equal(content, needle);
       if (excluded) {
         await field.fill(excluded);

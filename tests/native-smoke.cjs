@@ -46,6 +46,15 @@ ipcMain.handle = (channel, listener) => {
     if (channel === 'desktop:ready') {
       testingDisconnect = false;
       readyCount++;
+      // Renderer mount precedes session activation. Exercise teardown and
+      // recovery with an actual conversation, including on both restarts.
+      const deadline = Date.now() + 12000;
+      try {
+        while (!await args[0].sender.executeJavaScript(`Boolean(document.querySelector('[data-conversation-content][data-conversation-session]:not([data-conversation-session=""]) [contenteditable="true"][data-phase="plain"]'))`)) {
+          if (Date.now() >= deadline) throw new Error('Conversation did not mount on boot ' + readyCount);
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      } catch (error) { report.failures.push(clean(error)); finish(); return result; }
       if (readyCount > 1) {
         try {
           const event = args[0];
