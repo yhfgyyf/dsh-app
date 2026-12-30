@@ -113,6 +113,9 @@ jobs:
         run: node tests/search-shortcuts.cjs
       - name: Full unit tests
         run: npm test
+      - name: Native Office, text, media and file previews
+        timeout-minutes: 3
+        run: npm run test:artifact-links
       - name: Remote pairing, native settings and shared Host sessions
         timeout-minutes: 4
         run: |
@@ -188,9 +191,6 @@ jobs:
       - name: Update download through a proxy
         timeout-minutes: 5
         run: npm run test:update-network
-      - name: Native Office, text, media and file previews
-        timeout-minutes: 3
-        run: npm run test:artifact-links
       - name: Native sidebar browser
         timeout-minutes: 3
         run: npm run test:sidebar-browser

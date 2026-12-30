@@ -139,7 +139,7 @@ export async function apply(ctx: DesktopContext) {
   const info = await window.dshDesktop?.getInfo();
   installSidebarBrowser(ctx);
   const kylin = info?.platform === 'linux' && info.arch === 'loong64';
-  installDocumentPreviews(ctx, kylin);
+  installDocumentPreviews(ctx, kylin, info?.platform === 'win32');
   if (kylin) ctx.slots.inject('conversation.chat.turnTail', () =>
     ctx.slots.register({ name: 'conversation.chat.turnTail', id: 'desktop-kylin-closing-reply', order: -100 }, KylinChatReply));
   installLocalOpen(ctx);

@@ -28,15 +28,17 @@ interface TextNavigation { revealLine(line: number): void; restoreScroll(top: nu
 // Tab signals survive viewer remounts and reloads; completed navigation must too.
 const textNavigationRevisions = new WeakMap<AbortSignal, number>();
 
-function TextDocument({ content, wrap, useTabInfo, resourceAddress, renderFactorySlot, scrollportRef }: DocumentProps) {
+function TextDocument({ content, wrap, useTabInfo, resourceAddress, renderFactorySlot, scrollportRef, windows }: DocumentProps & { windows?: boolean }) {
   const tab = useTabInfo?.().tab;
   const requested = tab?.navigation.params?.line;
   const line = typeof requested === 'number' && Number.isSafeInteger(requested) && requested > 0 ? requested : undefined;
   const target = useRef<HTMLSpanElement>(null);
   const [encoding, setEncoding] = useState<TextEncoding>('auto');
   const [failed, setFailed] = useState(false);
+  const port = useRef<HTMLElement | null>(null);
   const [navigation, setNavigation] = useState<TextNavigation>();
   const bindScrollport = useMemo(() => (node: HTMLElement | null, owned?: TextNavigation) => {
+    port.current = node;
     scrollportRef?.(node, owned);
     setNavigation(owned);
   }, [scrollportRef]);
@@ -66,11 +68,33 @@ function TextDocument({ content, wrap, useTabInfo, resourceAddress, renderFactor
     // files arrive as complete bytes, so forward the request after lazy mount.
     if (!navigation && !target.current) return;
     // Run after the owner restores its saved scroll position on mount/reload.
-    const frame = requestAnimationFrame(() => {
+    let frame = requestAnimationFrame(() => {
       if (signal.aborted) return;
       if (navigation) {
         navigation.revealLine(line);
         textNavigationRevisions.set(signal, revision);
+        // On Windows, the first virtual viewport can still use estimated font
+        // metrics. Check the measured row and retry once if it never mounted.
+        const scroller = port.current;
+        if (windows && scroller) {
+          let retried = false;
+          const verify = () => {
+            if (signal.aborted || port.current !== scroller || !scroller.isConnected || !scroller.clientHeight) return;
+            const row = scroller.querySelector(`[data-code-viewer-mark="${line}"]`);
+            if (!row) {
+              if (retried) return;
+              retried = true;
+              navigation.revealLine(line);
+              frame = requestAnimationFrame(verify);
+              return;
+            }
+            const bounds = row.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+            if (bounds.top < view.top || bounds.bottom > view.top + scroller.clientHeight) {
+              scroller.scrollTop += bounds.top - view.top;
+            }
+          };
+          frame = requestAnimationFrame(() => { frame = requestAnimationFrame(verify); });
+        }
         return;
       }
       const element = target.current, scrollport = element?.closest<HTMLElement>('[data-textpreview-body]');
@@ -79,7 +103,7 @@ function TextDocument({ content, wrap, useTabInfo, resourceAddress, renderFactor
       textNavigationRevisions.set(signal, revision);
     });
     return () => cancelAnimationFrame(frame);
-  }, [tab?.signal, tab?.visible, tab?.navigation.revision, decoded.text, parts, line, navigation, failed]);
+  }, [tab?.signal, tab?.visible, tab?.navigation.revision, decoded.text, parts, line, navigation, failed, windows]);
   const fallback = <pre style={{ whiteSpace: wrap ? 'pre-wrap' : 'pre' }}>{parts ? <>{parts.before}<span ref={target} data-textpreview-line={line} data-textpreview-target={line} style={{ background: 'var(--dsw-alias-interactive-bg-hover)' }}>{parts.target}</span>{parts.after}</> : decoded.text || '（空文件）'}</pre>;
   const viewer = decoded.text && !failed && renderFactorySlot?.('code.viewer', {
     code: decoded.text, path: parseFileAddress(resourceAddress)?.path, wrap, partial: false,
@@ -140,9 +164,10 @@ function MediaDocument({ resourceAddress, content }: IncomingDocumentProps) {
   </section>;
 }
 
-export function installDocumentPreviews(ctx: DocumentContext, preferLocalOffice = false): void {
+export function installDocumentPreviews(ctx: DocumentContext, preferLocalOffice = false, windows = false): void {
+  const text = windows ? (props: DocumentProps) => <TextDocument {...props} windows /> : TextDocument;
   for (const [id, title, extensions, wrap, component] of [
-    ['desktop-text', '文本（编码兼容）', TEXT_EXTENSIONS, true, withDocumentBytes(TextDocument)],
+    ['desktop-text', '文本（编码兼容）', TEXT_EXTENSIONS, true, withDocumentBytes(text)],
     ['desktop-media', '图片 / 音视频', Object.keys(MEDIA_TYPES), false, MediaDocument],
     ['desktop-word', 'Word 文档', ['docx', 'docm', 'dotx', 'dotm'], false, withDocumentBytes(WordDocument, OFFICE_FILE_LIMIT)],
     ['desktop-slides', 'PowerPoint 演示', ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx'], false, withDocumentBytes(SlidesDocument, OFFICE_FILE_LIMIT)],

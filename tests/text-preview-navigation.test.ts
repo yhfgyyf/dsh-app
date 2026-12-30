@@ -187,3 +187,42 @@ test('targeting a line in a million-line TXT preserves all text with a bounded n
   assert.ok(elements.length <= 4, `Expected bounded DOM, found ${elements.length} elements`);
   assert.equal(textOf(find(pre, node => node.props['data-textpreview-target'] === 900_000)), 'line\n');
 });
+
+test('Windows log navigation corrects a stale virtual viewport once layout settles', () => {
+  let viewer: any;
+  const state = harness('log entry\n'.repeat(699) + '目标行\n', 700, {
+    windows: true,
+    renderFactorySlot(_name: string, props: object) { viewer = props; return { type: 'viewer', props: {} }; },
+  });
+  const calls: number[] = [];
+  const port = {
+    scrollTop: 13900, clientHeight: 460, isConnected: true,
+    getBoundingClientRect: () => ({ top: 200, bottom: 660 }),
+    querySelector: (selector: string) => calls.length >= 2 && selector === '[data-code-viewer-mark="700"]'
+      ? { getBoundingClientRect: () => ({ top: 191, bottom: 210 }) } : null,
+  };
+  state.render();
+  viewer.scrollportRef(port, { revealLine: (line: number) => calls.push(line), restoreScroll() {} });
+  state.render();
+  for (let i = 0; i < 10; i++) state.frame();
+  assert.deepEqual(calls, [700, 700]);
+  assert.equal(port.scrollTop, 13891);
+  state.setWrap(true); state.frame();
+  assert.equal(calls.length, 2);
+});
+
+test('Windows log navigation stops when the tab closes during layout', () => {
+  let viewer: any;
+  const state = harness('one\ntwo\nthree', 3, {
+    windows: true,
+    renderFactorySlot(_name: string, props: object) { viewer = props; return { type: 'viewer', props: {} }; },
+  });
+  const calls: number[] = [];
+  state.render();
+  viewer.scrollportRef({ isConnected: true, clientHeight: 450, querySelector: () => null },
+    { revealLine: (line: number) => calls.push(line), restoreScroll() {} });
+  state.render(); state.frame();
+  state.controller.abort();
+  for (let i = 0; i < 10; i++) state.frame();
+  assert.deepEqual(calls, [3]);
+});

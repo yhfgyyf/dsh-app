@@ -61,7 +61,16 @@ exports.run = async ({ host, until, report, data }) => {
     if (!scroller || !line.textContent.includes('行号定位成功')) return false;
     const row = line.getBoundingClientRect(), view = scroller.getBoundingClientRect();
     return scroller.scrollTop > 0 && row.top >= view.top - 1 && row.bottom <= view.bottom + 1;
-  })()`), 'The official viewer did not navigate to the requested line of a decoded log');
+  })()`), 'The official viewer did not navigate to the requested line of a decoded log').catch(async error => {
+    const metrics = await js(`(() => {
+      const scroller = ${visible('[data-document-preview="text"] .cm-scroller')};
+      if (!scroller) return null;
+      const row = [...scroller.querySelectorAll('.cm-line')].find(item => item.textContent.includes('行号定位成功'));
+      return { top: scroller.scrollTop, height: scroller.scrollHeight, viewport: scroller.getBoundingClientRect().toJSON(),
+        target: row?.getBoundingClientRect().toJSON(), mounted: scroller.querySelectorAll('.cm-line').length };
+    })()`);
+    throw new Error(error.message + ' ' + JSON.stringify(metrics));
+  });
   writeFileSync(join(data, 'log-navigation.png'), (await host.capturePage()).toPNG());
   report.checks.push('Decoded logs use the official code viewer and reveal offscreen Markdown line targets');
 
